@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "group-reputation"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "bbabaab36ea570da8e2a155cef26265ed7ae282e1aff3ce28e282320fb49fb73",
+  "experiment": "group-reputation",
+  "seed": 0
+}

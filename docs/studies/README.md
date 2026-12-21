@@ -1,6 +1,6 @@
 # Studies
 
-Eight questions, each with a table, a figure and a manifest. Reproduce any of
+Nine questions, each with a table, a figure and a manifest. Reproduce any of
 them with `python run.py study run NAME`; the numbers below come from these
 folders. On four cores `learning-groups` takes about ten minutes and the others
 about two together, with `--jobs 4`.
@@ -15,6 +15,7 @@ confidence intervals over independent runs.
 | [changing-games](changing-games/summary.md) | A public good that defection damages sustains cooperation where a permanently better one does not. | exact |
 | [exit-and-punishment](exit-and-punishment/summary.md) | Costly punishment takes over when people may leave, and never when they may not. | exact |
 | [collective-risk](collective-risk/summary.md) | Certain ruin moves groups of 2 to 10 to act, and groups of 20 or 40 not at all. | exact |
+| [group-reputation](group-reputation/summary.md) | Knowing who is good lets one shared vote hold cooperation at far lower payoffs, until about one judgement in ten goes wrong. | exact |
 | [learning-groups](learning-groups/summary.md) | Learners alone climb the Hill only if cooperation pays much better, and more so in larger groups. | simulated, theory exact |
 | [networks](networks/summary.md) | How many links agents have matters much more than how unevenly they are spread. | exact per graph |
 | [group-structure](group-structure/summary.md) | Larger groups need a lower return per contribution but a higher multiplier. | simulated |
@@ -67,6 +68,27 @@ vote. That is a matter of payoffs, not of learning as such:
 Limits: tabular learners that remember one round, constant learning and exploration
 rates, 28 combinations of settings. Close to a switch some runs still remember how
 they started; the largest gap is 0.25, with seven players at the edge of the range.
+
+## Can reputation replace aim?
+
+![Reputation in groups](group-reputation/figure.png)
+
+Players make one move for the whole group, but know who is in good standing. Every
+norm and every way of acting is checked against every rare alternative.
+
+- **Yes, and cheaply, when judgement is reliable.** With 1% errors cooperation is
+  stable from a multiplier of 1.007 in groups of 3 and 1.010 in groups of 7.
+  Remembering only the last round takes 1.50 and 1.75.
+- **It is not robust to the paper's noise.** At a multiplier of 1.5 with 10% errors the
+  best stable norm gives 68% cooperation in groups of 3 and 54% in groups of 5. In
+  groups of 6 and 7 none of the simple norms that were searched is stable.
+- **A simple question is usually enough.** Asking only whether everyone else is good does
+  as well as counting how many are in 25 of 28 cases with groups of 2 and 3, and loses
+  at most 18 points.
+
+Limits: everyone agrees on who is good, the population is endless, and norms are fixed
+while behaviour evolves. For groups of 4 and more only the simple norms were searched, so
+a richer norm could do better there.
 
 ## Surprises and nulls
 

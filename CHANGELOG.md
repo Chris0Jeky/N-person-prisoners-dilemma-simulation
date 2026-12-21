@@ -11,6 +11,9 @@
   than 300 rounds to do so. Set `"pairwise_credit": "last_agent"` in a scenario to
   reproduce older output. Neighbourhood mode, `true_pairwise`, the tournament
   agents and the code behind the paper's figures never used this loop.
+- The second framework (`npd_simulator/`), `simple_models/`, `utilities/` and stray
+  root files moved to `archive/`. The live tree is `npdl/`, `scripts/`, `tests/`,
+  the paper and its two reference code folders. See `archive/MANIFEST.md`.
 - The reference engine is faster with byte-identical results: a pairwise round
   counts cooperators instead of visiting every pair of agents, and saving looks
   strategies up once. `scripts/benchmarks/reference_engine.py` measures it.

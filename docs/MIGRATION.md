@@ -24,7 +24,10 @@ code provenance lives in [../archive/MANIFEST.md](../archive/MANIFEST.md).
 | `3-Person_Tragic_vs_Reciprocity/legacy/` | `archive/3-Person_Tragic_vs_Reciprocity/legacy/` | Pre-versioned experiments; see manifest (W4). |
 | `3-Person_Tragic_vs_Reciprocity/legacy_cleaned/` | `archive/3-Person_Tragic_vs_Reciprocity/legacy_cleaned/` | Cleaned `src/`-layout snapshot; see manifest (W4). |
 | `3-Person_Tragic_vs_Reciprocity/final_experimentations/v9` | Unchanged (staying runnable reference) | W3 port source; kept runnable per the plan default (W4). |
-| `3-Person_Tragic_vs_Reciprocity/npd_simulator/` | Unchanged (staying, still imported by staying runners) | Left in place by W4; W5 kept the surviving runners as-is. |
+| `3-Person_Tragic_vs_Reciprocity/npd_simulator/`, its runners, visualisers and guides | `archive/3-Person_Tragic_vs_Reciprocity/` | Archived after 1.0.0; see the manifest |
+| `simple_models/` | `archive/simple_models/` | Archived after 1.0.0 |
+| `utilities/`, root shell helpers, `package.json` | `archive/tools/` | Archived after 1.0.0 |
+| `code_for_website/run_all_experiments.py` | `archive/code_for_website/` | Archived after 1.0.0 |
 
 ## Website experiment bundles moved to archive/
 

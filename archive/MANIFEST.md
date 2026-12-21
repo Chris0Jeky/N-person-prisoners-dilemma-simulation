@@ -32,6 +32,10 @@ per-directory `requirements.txt` where present, else the root `requirements.txt`
 | `archive/web-dashboard/docs/` | `docs/web-dashboard/` | Dashboard docs hub: comprehensive doc, next-steps plan, fix summary, project status | [docs/DASHBOARD.md](../docs/DASHBOARD.md) (W8) | Read the `.md` files in place; the `../../web-dashboard/*.html` links resolve inside the archive |
 | `archive/web-dashboard/docs/WEB_DASHBOARD_PLAN.md` | `docs/WEB_DASHBOARD_PLAN.md` | Static-site design plan (GitHub Pages vision) | Same as above | Same as above |
 | `archive/web-dashboard/npd_cooperation_dashboard.html` | `npd_cooperation_dashboard.html` | Single-file static cooperation dashboard (Chart.js/D3 via CDN; referenced by no live doc or code) | `npdl.visualization.dashboard` (W8) | Open in a browser (needs network for the CDN scripts) |
+| `archive/3-Person_Tragic_vs_Reciprocity/npd_simulator`, its runners (`run_research_experiments.py`, `run_quick_test.py`, `run_from_parent.py`, `check_registry.py`, `test_csv_visualizer.py`), visualisers, `docs/`, guides and `test_results/` | `3-Person_Tragic_vs_Reciprocity/` | A second, parallel simulation framework. Its committed `pairwise_*` summaries read 0.0 in every round, including round 1 where Tit-for-Tat always cooperates: `_extract_cooperation_by_round` looks for keys that pairwise history does not have. Do not use those CSVs as results. | `npdl.core.tournament_agents` for the agents, `npdl` for the engines | `cd archive/3-Person_Tragic_vs_Reciprocity && python run_quick_test.py` (needs PyYAML) |
+| `archive/simple_models/` | `simple_models/` | Self-contained teaching versions of the 2-player and N-player games | `npdl.core` | `cd archive && python simple_models/run_simple_simulation.py` |
+| `archive/code_for_website/run_all_experiments.py`, `README_RUN_ALL.md` | `code_for_website/` | Runner for the bundles that were archived in W4 | None needed; run each bundle as listed above | `cd archive/code_for_website && python run_all_experiments.py` |
+| `archive/tools/` | `utilities/`, root `git_commit.sh`, `init_claude_session.sh`, `package.json`, `package-lock.json`, `CLEANUP_SUMMARY.md` | Machine-specific git and display helpers, a Puppeteer MCP dependency no code uses, and a June 2025 cleanup note | None | Read before running; some scripts rewrite git state |
 
 ## Deliberately NOT archived
 
@@ -39,17 +43,9 @@ per-directory `requirements.txt` where present, else the root `requirements.txt`
   reference for the versioned family (W3 port source; W5 owns runner migration).
 - `code_for_website/main_runs/` — staying runnable reference; contains live user
   modifications, never to be moved/staged/committed by the overhaul.
-- `3-Person_Tragic_vs_Reciprocity/npd_simulator/` — left in place: still imported
-  by staying runners (`run_research_experiments.py`, `run_quick_test.py`,
-  `check_registry.py`, `test_csv_visualizer.py`, `run_from_parent.py`). W5 owns it.
 - `demo_results/`, `parameter_sweep_results/`, `evolution_analysis/` dumps — W5 owns.
 - `3-Person_Tragic_vs_Reciprocity/code_for_website/` (single
   `static_figure_generator` copy) — out of W4 scope; leftover for W5/W7.
-- `code_for_website/run_all_experiments.py` + `README_RUN_ALL.md` stay in place;
-  the runner's entries for the six archived subdirs now report "Script not
-  found" gracefully (exit path unchanged, no crash). W5 owns runner migration;
-  paths were deliberately NOT repointed into `archive/` (no live code may
-  resolve into the archive).
 
 ## Test-only loader update
 

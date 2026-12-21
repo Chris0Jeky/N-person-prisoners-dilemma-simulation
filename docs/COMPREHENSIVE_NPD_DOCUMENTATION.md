@@ -140,7 +140,7 @@ NPDL/
 │   └── visualization/        # Output generation
 │       ├── dashboard.py      # Main visualization interface
 │       └── network_viz.py    # Network topology rendering
-├── simple_models/            # Simplified reference implementations
+├── archive/simple_models/    # Simplified reference implementations
 │   ├── simple_ipd.py        # Basic 2-player IPD
 │   └── simple_npd.py        # Basic N-player IPD
 ├── tests/                    # Comprehensive test suite

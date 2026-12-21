@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "dial-evolution"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "c94ac79d2555abae2ae7b02644cb1c932cc2daa02919dea5766e3ad0ac38f8ab",
+  "experiment": "dial-evolution",
+  "seed": 1
+}

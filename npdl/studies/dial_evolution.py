@@ -9,7 +9,7 @@ from npdl.social.populations import evolve_population
 from npdl.social.repeated import pure_strategies, tables
 from npdl.social.votes import Voter, expected_cooperation, make_mutual_layout
 from npdl.studies import style
-from npdl.studies.core import Study, mean_and_error, study
+from npdl.studies.core import Study, study
 
 
 def _circles(agents, explore):
@@ -114,11 +114,11 @@ def _compute(p, run):
     return pd.DataFrame(rows + run(_large, work))
 
 
-def _mean(rows, by):
-    """Mean and 95% interval over runs for each value of ``by``."""
-    return pd.DataFrame(
-        [{by: key, **mean_and_error(part["mean"])} for key, part in rows.groupby(by)]
-    )
+def _runs(axis, rows, by, colour, label, spread):
+    """Draw every run as a dot, set a little apart, and their mean as a line."""
+    means = rows.groupby(by)["mean"].mean()
+    axis.plot(means.index, means, "-", lw=2, color=colour, label=label)
+    axis.plot(rows[by] * spread, rows["mean"], "o", ms=4, alpha=0.6, color=colour)
 
 
 def _name(vote_size):
@@ -127,7 +127,8 @@ def _name(vote_size):
 
 def _plot(table, p):
     figure, (left, middle, right) = style.panels(
-        3, "A shared vote can hold the Hill, if the circle is closed and noise is low"
+        3,
+        "Evolution holds the Hill reliably with pairwise votes, by luck with shared ones",
     )
     circles = table[(table.part == "circles")]
     agents = int(circles.agents.iloc[len(circles) // 2])
@@ -158,23 +159,20 @@ def _plot(table, p):
     sizes = sorted(noise.vote_size.unique())
     colours = dict(zip(sizes, style.ordered(len(sizes))))
     for v in sizes:
-        rows = _mean(noise[noise.vote_size == v], "error")
-        middle.errorbar(
-            rows.error,
-            rows["mean"],
-            rows.ci95,
-            fmt="o-",
-            ms=4,
-            lw=2,
-            color=colours[v],
-            label=_name(int(v)),
+        _runs(
+            middle,
+            noise[noise.vote_size == v],
+            "error",
+            colours[v],
+            _name(int(v)),
+            1.12 ** (v - 2),
         )
         exact = rare[rare.vote_size == v]
         middle.plot(exact.error, exact["mean"], color=colours[v], lw=1.2, ls=":")
     middle.set_xscale("log")
     style.dress(
         middle,
-        f"Evolution, {p['population']} players\n(dotted: rare mutation, exact)",
+        f"Evolution, {p['population']} players, one dot per run\n(dotted: rare mutation, exact)",
         "chance that a move goes wrong",
         "cooperation rate",
         legend="co-players per vote",
@@ -189,35 +187,23 @@ def _plot(table, p):
         ]
     )
     for v in sizes:
-        rows = _mean(variety[variety.vote_size == v], "mutation")
-        right.errorbar(
-            rows.mutation,
-            rows["mean"],
-            rows.ci95,
-            fmt="o-",
-            ms=4,
-            lw=2,
-            color=colours[v],
-            label=_name(int(v)),
+        _runs(
+            right,
+            variety[variety.vote_size == v],
+            "mutation",
+            colours[v],
+            _name(int(v)),
+            1.08 ** (v - 2),
         )
     right.set_xscale("log")
     style.dress(
         right,
-        f"The same by mutation rate\n({p['base_error']:.0%} of moves go wrong)",
+        f"The same by mutation rate, same colours\n({p['base_error']:.0%} of moves go wrong)",
         "chance to try a new strategy",
         "cooperation rate",
-        legend="co-players per vote",
         share=True,
-        where="upper left",
     )
     return figure
-
-
-def _list(rows, by, form):
-    return ", ".join(
-        f"{r.mean_:.0%} ± {r.ci95:.0%} at {form.format(getattr(r, by))}"
-        for r in rows.rename(columns={"mean": "mean_"}).itertuples()
-    )
 
 
 def _say(table, p):
@@ -236,12 +222,28 @@ def _say(table, p):
         "a defection inside it."
     )
     noise = table[table.part == "noise"]
+    calm = noise[noise.error <= p["base_error"]]
+    high = {
+        "pairwise votes": calm[calm.vote_size == 1]["mean"] > 0.8,
+        "shared votes": calm[calm.vote_size > 1]["mean"] > 0.8,
+    }
+    out.append(
+        f"With at most {p['base_error']:.0%} of moves going wrong, "
+        + " and ".join(
+            f"{int(x.sum())} of {len(x)} runs with {name}" for name, x in high.items()
+        )
+        + " end above 80% cooperation. The other runs with shared votes settle lower, "
+        "often near one half, and can stay there for the whole run."
+    )
     for v, rows in noise.groupby("vote_size"):
         who = "Pairwise votes" if v == 1 else f"{int(v)} co-players per vote"
+        parts = ", ".join(
+            f"{x.mean():.0%} at {e:g} ({x.min():.0%} to {x.max():.0%})"
+            for e, x in rows.groupby("error")["mean"]
+        )
         out.append(
-            f"{who}: evolved cooperation is "
-            f"{_list(_mean(rows, 'error'), 'error', '{:g}')} (chance that a move goes "
-            "wrong)."
+            f"{who}: mean cooperation (lowest to highest run) is {parts}, by the chance "
+            "that a move goes wrong."
         )
     rare = table[table.part == "rare"]
     out.append(
@@ -254,9 +256,11 @@ def _say(table, p):
         ("size", "size", "{:g} players"),
     ):
         for v, rows in table[table.part == part].groupby("vote_size"):
-            out.append(
-                f"By {by}, with {int(v)} per vote: {_list(_mean(rows, by), by, form)}."
+            parts = ", ".join(
+                f"{x.mean():.0%} at {form.format(k)} ({x.min():.0%} to {x.max():.0%})"
+                for k, x in rows.groupby(by)["mean"]
             )
+            out.append(f"By {by}, with {int(v)} per vote: {parts}.")
     grown = noise[(noise["mean"] > 0.8)]
     if len(grown):
         big = grown[grown.vote_size > 1]
@@ -270,9 +274,9 @@ def _say(table, p):
     out.append(
         f"Half of the runs start from pure defection and half from random strategies. "
         f"Between the third and the last quarter single runs still move by "
-        f"{drift.median():.3f} (median) and at most {drift.max():.2f}, so populations "
-        "switch between cooperation and defection and the averages carry the wide "
-        "intervals shown."
+        f"{drift.median():.3f} (median) and at most {drift.max():.2f}. Populations stay in "
+        "one habit for a long time and then switch, so a mean over runs is a rough guide "
+        "for shared votes."
     )
     return out
 

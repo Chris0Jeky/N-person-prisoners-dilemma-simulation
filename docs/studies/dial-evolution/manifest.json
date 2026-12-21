@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "figure.png",
+      "sha256": "d751dd3c04efd87e8985d3e134625786af1c5458f4a7977fa3873310bc11101d",
+      "size_bytes": 265024
+    },
+    {
+      "path": "resolved_config.json",
+      "sha256": "eee9c85b5d2d85592cbbe539b10d0351d59a89d40cafdf7b7241a0f3eef4978a",
+      "size_bytes": 480
+    },
+    {
+      "path": "results.csv",
+      "sha256": "2e37bc179251af291a96feab2f1a83d84e4826c67da7743e53e3d576865ba6a2",
+      "size_bytes": 20234
+    },
+    {
+      "path": "run_info.json",
+      "sha256": "b4e29933af08c73387139d76a3255cdbdf68fc5b21e7f57c0b47ec4bb940d63f",
+      "size_bytes": 255
+    },
+    {
+      "path": "summary.md",
+      "sha256": "fab59186ef1e8a8b8a73568bdab2b18ed2bfcce8ee322af2a72a0bca30c90cd8",
+      "size_bytes": 3649
+    }
+  ],
+  "config_hash": "c94ac79d2555abae2ae7b02644cb1c932cc2daa02919dea5766e3ad0ac38f8ab",
+  "experiment": "dial-evolution",
+  "seed": 1
+}

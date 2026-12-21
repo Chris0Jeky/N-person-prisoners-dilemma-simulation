@@ -1,0 +1,43 @@
+{
+  "agents": [
+    7,
+    13,
+    21
+  ],
+  "base_error": 0.01,
+  "beta": 5.0,
+  "errors": [
+    0.0001,
+    0.001,
+    0.003,
+    0.01,
+    0.03,
+    0.1
+  ],
+  "explore": [
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.3
+  ],
+  "generations": 60000,
+  "mutation": 0.01,
+  "mutations": [
+    0.001,
+    0.003,
+    0.03
+  ],
+  "population": 1200,
+  "populations": [
+    240
+  ],
+  "rare_population": 100,
+  "replicates": 6,
+  "seed": 1,
+  "vote_sizes": [
+    1,
+    2,
+    3
+  ]
+}

@@ -1,9 +1,9 @@
 # Studies
 
-Ten questions, each with a table, a figure and a manifest. Reproduce any of
+Eleven questions, each with a table, a figure and a manifest. Reproduce any of
 them with `python run.py study run NAME`; the numbers below come from these
-folders. On four cores `learning-groups` takes about ten minutes and the others
-about four together, with `--jobs 4`.
+folders. On four cores `dial-evolution` takes about forty minutes,
+`learning-groups` about ten and the others about four together, with `--jobs 4`.
 
 "Exact" means calculated without sampling. Other values are means with 95%
 confidence intervals over independent runs.
@@ -14,6 +14,7 @@ confidence intervals over independent runs.
 | [group-size](group-size/summary.md) | With one move for the whole group, All-or-None still sustains cooperation above a multiplier near 2n / (n + 1). | exact |
 | [aimed-help](aimed-help/summary.md) | Private favours thrive beside a group vote but do not hold it up, unless about half the people insist. | exact, simulated |
 | [changing-games](changing-games/summary.md) | A public good that defection damages sustains cooperation where a permanently better one does not. | exact |
+| [dial-evolution](dial-evolution/summary.md) | Evolution holds the Hill reliably with pairwise votes and only sometimes with shared ones. | exact, simulated |
 | [exit-and-punishment](exit-and-punishment/summary.md) | Costly punishment takes over when people may leave, and never when they may not. | exact |
 | [collective-risk](collective-risk/summary.md) | Certain ruin moves groups of 2 to 10 to act, and groups of 20 or 40 not at all. | exact |
 | [group-reputation](group-reputation/summary.md) | Knowing who is good lets one shared vote hold cooperation at far lower payoffs, until about one judgement in ten goes wrong. | exact |
@@ -48,6 +49,44 @@ change happens.
 Limits: one learning algorithm with one set of parameters, blocks that never
 change, and the paper's payoffs. The Tit-for-Tat results are exact for the rule
 that answers a block with the share of it that cooperated.
+
+## What can replace aim?
+
+If the Hill rests on aiming votes, what else could hold it when a vote is shared? Four
+studies try one answer each, for groups that make one move for several people.
+
+| Instead of aiming | Does a shared vote hold? | Study |
+|---|---|---|
+| Better payoffs, learners alone | Yes, but the reward must rise from 3 to 4.5 of a temptation of 5 with four players, against 3.3 in pairs | [learning-groups](learning-groups/summary.md) |
+| Many players trying many strategies | Sometimes: 17 of 48 populations, against 24 of 24 with pairwise votes, and none at the paper's noise | [dial-evolution](dial-evolution/summary.md) |
+| Knowing who is in good standing | Yes, almost for free, until about one judgement in ten is wrong | [group-reputation](group-reputation/summary.md) |
+| Private favours beside the vote | No, unless about half the people insist | [aimed-help](aimed-help/summary.md) |
+
+What works is information that follows a person around. What does not is hoping that
+people enforce the group's interest in their private dealings.
+
+## Can evolution hold it?
+
+![Evolution along the vote dial](dial-evolution/figure.png)
+
+All with the paper's payoffs.
+
+- **Pairwise votes are safe, shared votes are a gamble.** In populations of 1,200 with 1%
+  mutation and at most 1% of moves going wrong, all 24 runs with pairwise votes end above
+  80% cooperation. With two or three co-players per vote 17 of 48 do. The rest get stuck
+  lower, often near one half.
+- **The paper's noise ends it for all.** When 10% of moves go wrong, cooperation falls to
+  16% with pairwise votes and 11% with shared ones.
+- **Rare mutation hides all of this.** If only two strategies ever meet, cooperation stays
+  below 23% at every vote size.
+- **Closed circles protect.** If the people who share my vote also share theirs, one
+  defector does less damage: Tit-for-Tat agents cooperate 37.7% of the time against
+  30.0% with overlapping circles (7 agents, two per vote, 10% exploration, exact).
+
+Limits: six runs per setting that can stay in one habit for tens of thousands of
+generations, strategies that remember one round, and closed circles throughout the
+evolution part. With overlapping circles, votes are not separate games and evolution
+there is still open.
 
 ## Can learners climb the Hill alone?
 

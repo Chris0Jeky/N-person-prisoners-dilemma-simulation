@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from npdl.social import linked
 from npdl.social.evolution import fixation_probability
 from npdl.social.linked import (
     GUARDIAN,
@@ -48,7 +49,7 @@ def test_guardians_help_contributors_and_refuse_free_riders():
 
 
 @pytest.mark.parametrize("guardians", [0.0, 0.25])
-def test_evolution_matches_payoffs_added_up_person_by_person(guardians):
+def test_evolution_matches_payoffs_added_up_person_by_person(guardians, monkeypatch):
     """Two types, every co-player counted one at a time."""
     game, error, size, beta = LinkedGame(4, 1.5, 0.5), 0.02, 12, 3.0
     found = evolve_linked(game, error, size, beta, guardians=guardians)
@@ -80,16 +81,12 @@ def test_evolution_matches_payoffs_added_up_person_by_person(guardians):
             pi_r.append(earns(resident, as_resident))
         return fixation_probability(pi_m, pi_r, beta)
 
-    # In balance, flows between types follow these chances; rebuild one of them
-    import npdl.social.linked as linked
-
+    # Catch the matrix of takeover chances on its way to the long-run shares
     seen = {}
-    original = linked.rare_mutation_distribution
-    try:
-        linked.rare_mutation_distribution = lambda f: seen.setdefault("f", f)[0]
-        evolve_linked(game, error, size, beta, guardians=guardians)
-    finally:
-        linked.rare_mutation_distribution = original
+    monkeypatch.setattr(
+        linked, "rare_mutation_distribution", lambda f: seen.setdefault("f", f)[0]
+    )
+    evolve_linked(game, error, size, beta, guardians=guardians)
     assert seen["f"][i, j] == pytest.approx(takes_over(GUARDIAN, FRIEND))
     assert seen["f"][j, i] == pytest.approx(takes_over(FRIEND, GUARDIAN))
 

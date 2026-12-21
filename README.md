@@ -54,6 +54,7 @@ expected_cooperation(group, vote_size=12)[0]  # 0.29: one vote for everyone
 | What if several co-players share a vote? | `npdl.social.votes` |
 | When do learners settle on cooperation by themselves? | `npdl.social.learning` |
 | Can reputation keep a group cooperating? | `npdl.social.reputation` |
+| Can private favours hold up a group vote? | `npdl.social.linked` |
 | Do punishment and the right to leave help? | `npdl.social.institutions` |
 | Does this network favour cooperation? | `npdl.social.networks` |
 | How does my own agent, or a language model, play? | `npdl.social.policies` |

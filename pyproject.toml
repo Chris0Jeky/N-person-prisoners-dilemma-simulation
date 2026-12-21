@@ -23,6 +23,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Compiles the network simulations; results are the same without it.
+fast = ["numba>=0.60"]
 dev = [
     "typing-extensions>=4.4.0",
     "mypy>=0.990",
@@ -30,6 +32,7 @@ dev = [
     "pytest-cov>=4.0",
     "black>=22.10.0",
     "isort>=5.10.0",
+    "numba>=0.60",
 ]
 
 # Only the npdl package ships; the repo root also holds experiment,

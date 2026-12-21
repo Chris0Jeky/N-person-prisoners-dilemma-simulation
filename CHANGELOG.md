@@ -11,6 +11,21 @@
   than 300 rounds to do so. Set `"pairwise_credit": "last_agent"` in a scenario to
   reproduce older output. Neighbourhood mode, `true_pairwise`, the tournament
   agents and the code behind the paper's figures never used this loop.
+- **Results change for `n_person_*` agents.** The three group learners never learned:
+  the engine only trained strategies on a list that left them out, so their moves came
+  from their starting values. They now learn in both modes. No shipped scenario uses
+  them.
+- **Results change for learning agents in `neighborhood` mode (#73).** They judged the
+  next situation from the round before last, so they never learned how a move changes
+  what follows. 16 of 53 shipped scenarios with learners end clearly elsewhere; the
+  largest drop is a tuned LRA-Q learner beside Tit-for-Tat, from 89% to 52%
+  cooperation. `"neighborhood_update": "before_memory"` reproduces older output. See
+  `docs/MIGRATION.md` for the list. The paper's own code never had this problem.
+- Also from #73, with no effect on shipped scenarios: generous Tit-for-Tat uses its
+  own generosity in individual pairwise games instead of a fixed 10%; a group
+  learner updated before its first move keeps its learning rate; and a small-world
+  network joins two agents, and refuses `k` below 2 for more, instead of leaving
+  everyone alone.
 - New package `npdl.social`: a catalogue of multiplayer dilemmas with their
   equilibria, exact solutions of repeated n-player games between memory-one
   strategies (stochastic games included), evolution in finite populations, and

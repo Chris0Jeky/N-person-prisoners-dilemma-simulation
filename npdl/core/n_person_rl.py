@@ -266,9 +266,9 @@ class NPersonQLearning(QLearningStrategy, NPersonStateMixin):
         shaped_reward = self._shape_reward(reward, action, agent.memory, neighbor_moves)
 
         # Scale learning rate based on group size if enabled
+        rate = self.learning_rate
         if self.scale_learning and self.N:
-            original_lr = self.learning_rate
-            self.learning_rate = original_lr / math.sqrt(self.N)
+            rate = rate / math.sqrt(self.N)
 
         # Standard Q-update with shaped reward
         state_executed = agent.last_state_representation
@@ -281,15 +281,9 @@ class NPersonQLearning(QLearningStrategy, NPersonStateMixin):
         best_next_q = max(agent.q_values[next_state].values())
         current_q = agent.q_values[state_executed][action]
 
-        agent.q_values[state_executed][action] = (
-            1 - self.learning_rate
-        ) * current_q + self.learning_rate * (
+        agent.q_values[state_executed][action] = (1 - rate) * current_q + rate * (
             shaped_reward + self.discount_factor * best_next_q
         )
-
-        # Restore original learning rate
-        if self.scale_learning and self.N:
-            self.learning_rate = original_lr
 
 
 class NPersonHystereticQ(HystereticQLearningStrategy, NPersonStateMixin):

@@ -6,6 +6,7 @@ from typing import Any, Dict, Hashable, List, Optional, Set, Tuple, Union
 import networkx as nx
 import numpy as np
 
+from npdl.core.agents import LEARNING_STRATEGIES
 from npdl.core.logging_utils import log_network_stats, log_round_stats
 
 
@@ -39,6 +40,10 @@ class Environment:
                 each pairwise learner from its own action and reward.
                 "last_agent" reproduces releases up to 1.0.0, where every
                 learner was taught from the last agent's action and reward.
+                ``neighborhood_update``: "after_memory" (default) lets
+                neighbourhood learners see the round they just played before
+                they judge what comes next. "before_memory" reproduces releases
+                up to 1.0.0, where they judged it from the round before.
                 ``payoffs_for_degree``: a function from an agent's number of
                 neighbours to its payoff matrix. By default all agents share
                 ``payoff_matrix``, indexed by cooperating neighbours, so on
@@ -64,6 +69,13 @@ class Environment:
             raise ValueError(
                 "pairwise_credit must be 'own' or 'last_agent', "
                 f"got {self.pairwise_credit!r}"
+            )
+
+        self.neighborhood_update = kwargs.get("neighborhood_update", "after_memory")
+        if self.neighborhood_update not in ("after_memory", "before_memory"):
+            raise ValueError(
+                "neighborhood_update must be 'after_memory' or 'before_memory', "
+                f"got {self.neighborhood_update!r}"
             )
 
         self._payoffs_for_degree = kwargs.get("payoffs_for_degree")
@@ -124,7 +136,12 @@ class Environment:
         elif self.network_type == "small_world":
             k = min(self.network_params.get("k", 4), num_agents - 1)
             beta = self.network_params.get("beta", 0.2)
-            if num_agents <= k:
+            if num_agents > 2 and k < 2:
+                raise ValueError(
+                    "small_world needs k >= 2: agents are joined to k // 2 "
+                    f"neighbours on each side, so k={k} leaves everyone alone"
+                )
+            if num_agents <= max(k, 2):
                 # Create complete graph using agent IDs directly
                 graph = nx.Graph()
                 graph.add_nodes_from(agent_ids)
@@ -306,9 +323,13 @@ class Environment:
 
             neighbor_moves = {n_id: moves[n_id] for n_id in self.network[agent_id]}
 
-            # Update Q-values and memory
-            agent.update_q_value(my_move, my_payoff, neighbor_moves)
-            agent.update_memory(my_move, neighbor_moves, my_payoff)
+            # A learner reads the situation it has reached from its memory
+            if self.neighborhood_update == "after_memory":
+                agent.update_memory(my_move, neighbor_moves, my_payoff)
+                agent.update_q_value(my_move, my_payoff, neighbor_moves)
+            else:
+                agent.update_q_value(my_move, my_payoff, neighbor_moves)
+                agent.update_memory(my_move, neighbor_moves, my_payoff)
 
         # Optionally update network structure
         if rewiring_prob > 0:
@@ -413,14 +434,7 @@ class Environment:
         # This step uses the memory *just updated* in Step 3.
         # The strategy's `update` method will call `_get_current_state` which reads this new memory.
         for agent in self.agents:
-            if agent.strategy_type in (
-                "q_learning",
-                "q_learning_adaptive",
-                "lra_q",
-                "hysteretic_q",
-                "wolf_phc",
-                "ucb1_q",
-            ):
+            if agent.strategy_type in LEARNING_STRATEGIES:
 
                 # The `next_state_actions` argument to update_q_value is the context
                 # of the *current* round's outcomes that the *strategy's update method* receives.

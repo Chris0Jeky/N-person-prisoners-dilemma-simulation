@@ -18,6 +18,63 @@ and because a published or closed-form result exists to check it against.
 | `repeated` | What do memory-one players earn when they meet again and again? | `npdl.core` runs; full state-space solution; the payoff relation of zero-determinant strategies in [Hilbe et al. 2015][h15] |
 | `evolution` | Which strategies does selection favour? | Moran closed form; dominance of All-or-None in [Pinheiro et al. 2014][p14]; cooperation in the four-player stochastic game of [Hilbe et al. 2018][h18] |
 | `institutions` | Do exit and punishment rescue cooperation? | The published distributions of [Hauert et al. 2007][h07]: 72% punishers, 14% cooperators, 9% loners, 5% defectors |
+| `votes` | How much does cooperation depend on how finely an agent can aim its vote? | The paper's plotted averages; the Markov solution in `repeated`; its own simulation |
+| `networks` | Which networks favour cooperation, and what happens in group games on them? | Exact values in [Allen et al. 2017][a17]; the closed form for regular graphs; simulated fixation |
+| `policies` | How does any other decision maker, such as a language model, play this game? | Move for move against `votes` |
+
+## The vote dial
+
+In the paper, pairwise voting lets an agent treat every other agent separately,
+and neighbourhood voting gives it one move for all. The payoffs are the same:
+the neighbourhood payoff is the average of `N - 1` two-player games. Only the
+aim differs. `npdl.social.votes` makes the aim a parameter. Each agent splits its
+co-players into blocks of `vote_size` and casts one vote per block.
+
+```python
+from npdl.social.votes import Voter, expected_cooperation
+
+group = [Voter("tft", explore=0.1)] * 12 + [Voter("defect")]
+for vote_size in (1, 2, 3, 4, 6, 12):
+    print(vote_size, expected_cooperation(group, vote_size)[:12].mean().round(3))
+```
+
+The expected votes of proportional Tit-for-Tat depend linearly on the votes one
+round earlier, so this is exact for any `N`, any mix of fixed agents and any
+layout of the blocks. `simulate_votes` samples the rest, including Q-learners.
+
+The same theory reproduces the four averages plotted in
+`paper/avgStatic100.txt` to within 0.01, if exploring means that an action flips
+with a 10% chance (the text describes a coin flip 10% of the time) and an agent
+counts its own last vote in the group share, as the paper's code does.
+
+## Bring your own agent
+
+An agent is an object with `act(observation)`. The observation is plain data,
+so the agent can be a function, a script or a service. Nothing here calls one.
+
+```python
+from npdl.social.policies import Always, FromFunction, TitForTat, play
+
+def grudge(observation):
+    burnt = {j for past in observation.received for j, m in past.items() if m == "defect"}
+    return ["defect" if burnt & set(g) else "cooperate" for g in observation.groups]
+
+match = play([FromFunction(grudge), TitForTat(), Always("defect")], vote_size=1, rounds=20)
+match.cooperation[-1]
+```
+
+## Networks
+
+```python
+import networkx as nx
+from npdl.social.networks import critical_ratio
+
+critical_ratio(nx.random_regular_graph(4, 50, seed=1))  # 4.571...: cooperation needs b/c above this
+critical_ratio(nx.star_graph(8))                        # inf: a star never favours cooperation
+```
+
+`simulate_groups` runs group games of any size on any `GroupStructure`. Install
+`npdl[fast]` to compile it with Numba; results are the same without it.
 
 ## Examples
 
@@ -73,10 +130,12 @@ Read for this work in December 2026.
 - [Pinheiro, Vasconcelos, Santos & Pacheco 2014][p14], All-or-none strategies
 - [Hilbe, Wu, Traulsen & Nowak 2015][h15], Zero-determinant strategies in
   multiplayer games
+- [Allen et al. 2017][a17], Evolutionary dynamics on any population structure
 - [Hilbe, Šimsa, Chatterjee & Nowak 2018][h18], Cooperation in stochastic games
 
 [h07]: https://personal.math.ubc.ca/~hauert/publications/reprints/hauert_science07.pdf
 [sp11]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3127907
 [p14]: https://pmc.ncbi.nlm.nih.gov/articles/PMC4230726
 [h15]: https://pmc.ncbi.nlm.nih.gov/articles/PMC4425415
+[a17]: https://arxiv.org/abs/1605.06530
 [h18]: https://christian-hilbe.github.io/files/2018_hilbe_nature.pdf

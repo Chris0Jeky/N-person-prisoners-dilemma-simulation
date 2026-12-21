@@ -17,6 +17,11 @@
   exit and punishment institutions. The tests reproduce published results of
   Hauert et al. 2007, Santos & Pacheco 2011, Pinheiro et al. 2014, Hilbe et al.
   2015 and Hilbe et al. 2018. See `docs/SOCIAL_DILEMMAS.md`.
+- `npdl.social.votes` turns the paper's pairwise / neighbourhood contrast into a
+  dial: how many co-players share one vote. Exact for proportional Tit-for-Tat,
+  simulated for Q-learners. `npdl.social.networks` adds exact cooperation
+  thresholds for any network and fast group games on networks and hypergraphs.
+  `npdl.social.policies` lets any external agent play.
 - The second framework (`npd_simulator/`), `simple_models/`, `utilities/` and stray
   root files moved to `archive/`. The live tree is `npdl/`, `scripts/`, `tests/`,
   the paper and its two reference code folders. See `archive/MANIFEST.md`.

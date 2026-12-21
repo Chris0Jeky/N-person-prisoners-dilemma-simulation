@@ -11,5 +11,8 @@ Module                             Question
 :mod:`npdl.social.repeated`        What happens when memory-one players repeat it?
 :mod:`npdl.social.evolution`       Which behaviour does selection favour?
 :mod:`npdl.social.institutions`    Do exit and punishment rescue cooperation?
+:mod:`npdl.social.votes`           What if several co-players share one vote?
+:mod:`npdl.social.networks`        Which networks favour cooperation?
+:mod:`npdl.social.policies`        How does my own agent play?
 =================================  ============================================
 """

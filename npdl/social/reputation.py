@@ -33,6 +33,7 @@ class StableNorms(NamedTuple):
 
     Attributes:
         players: Group size.
+        fair: Whether judgement errs towards good and bad equally often.
         norm: Norms as integers.
         acts: Ways of acting as integers.
         cooperation: How often members cooperate.
@@ -41,6 +42,7 @@ class StableNorms(NamedTuple):
     """
 
     players: int
+    fair: bool
     norm: np.ndarray
     acts: np.ndarray
     cooperation: np.ndarray
@@ -50,10 +52,13 @@ class StableNorms(NamedTuple):
     def at(self, multiplier: float) -> "StableNorms":
         """The pairs that are stable at one multiplier, each wording once.
 
-        Swapping the words good and bad gives a pair that describes the same
-        society, so only one of the two is kept.
+        If judgement errs equally often both ways, swapping the words good and
+        bad gives a pair that describes the same society. Only one of the two is
+        then kept.
         """
         keep = (self.need < multiplier) & (multiplier < self.limit)
+        if not self.fair:
+            return self._only(np.flatnonzero(keep))
         pairs = list(zip(self.norm[keep].tolist(), self.acts[keep].tolist()))
         present = set(pairs)
         among_good = 2 * self.players - 1
@@ -70,8 +75,10 @@ class StableNorms(NamedTuple):
             ],
             dtype=bool,
         )
-        rows = np.flatnonzero(keep)[once]
-        return StableNorms(self.players, *(column[rows] for column in self[1:]))
+        return self._only(np.flatnonzero(keep)[once])
+
+    def _only(self, rows) -> "StableNorms":
+        return StableNorms(self.players, self.fair, *(x[rows] for x in self[2:]))
 
 
 @njit(cache=True)
@@ -287,6 +294,7 @@ def stable_norms(
     table = found[: min(count, len(found))]
     return StableNorms(
         n,
+        blur_good == blur_bad,
         table[:, 0].astype(np.int64),
         table[:, 1].astype(np.int64),
         table[:, 2],

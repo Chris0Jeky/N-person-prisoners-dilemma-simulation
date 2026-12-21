@@ -85,3 +85,10 @@ def test_input_validation():
         stable_norms(2, blur_good=0, blur_bad=0)
     with pytest.raises(ValueError, match="chances"):
         stable_norms(2, blur_good=0.6, blur_bad=0.5)
+
+
+def test_unfair_judgement_keeps_both_wordings():
+    found = stable_norms(2, blur_good=0.01, blur_bad=0.1).at(1.5)
+    pairs = zip(found.norm.tolist(), found.acts.tolist())
+    kept = dict(zip(pairs, found.cooperation))
+    assert kept[1, 1] > kept[191, 8] + 0.1

@@ -303,17 +303,19 @@ def run_scenario_generation(
     evaluated_scenarios = []
     start_gen_time = time.time()
 
-    for i in range(num_scenarios_to_generate):
-        scenario_config = generate_random_scenario(i)
+    # Draw every candidate before evaluating any. Evaluation reseeds the global
+    # generators, so drawing in between made candidates depend on eval_runs.
+    candidates = [generate_random_scenario(i) for i in range(num_scenarios_to_generate)]
+    for i, scenario_config in enumerate(candidates):
         gen_logger.info(
             f"Evaluating Scenario {i+1}/{num_scenarios_to_generate}: {scenario_config['scenario_name']}"
         )
 
         run_metrics_list = []
         for run_num in range(num_eval_runs):
-            seed = i * num_eval_runs + run_num  # Unique seed
-            random.seed(seed)
-            np.random.seed(seed)
+            eval_seed = i * num_eval_runs + run_num  # Unique seed
+            random.seed(eval_seed)
+            np.random.seed(eval_seed)
 
             silent_logger = logging.getLogger(f"silent_run_{i}_{run_num}")
             silent_logger.setLevel(logging.ERROR)
@@ -465,11 +467,11 @@ def run_scenario_generation(
 
         # Run multiple times and save results
         for run_number in range(num_save_runs):
-            seed = (
+            save_seed = (
                 k + num_scenarios_to_generate
             ) * num_save_runs + run_number  # Unique seed
-            random.seed(seed)
-            np.random.seed(seed)
+            random.seed(save_seed)
+            np.random.seed(save_seed)
 
             silent_logger = logging.getLogger(f"silent_save_{k}_{run_number}")
             silent_logger.setLevel(logging.ERROR)

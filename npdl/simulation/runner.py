@@ -168,6 +168,19 @@ def setup_experiment(
         scenario["num_agents"], payoff_type=payoff_type, params=payoff_params
     )
 
+    normalization = scenario.get("payoff_normalization", "population")
+    if normalization not in ("population", "neighborhood"):
+        raise ValueError(
+            "payoff_normalization must be 'population' or 'neighborhood', "
+            f"got {normalization!r}"
+        )
+
+    def payoffs_for_degree(degree):
+        """Payoffs by the cooperating share of an agent's own neighbours."""
+        return create_payoff_matrix(
+            degree + 1, payoff_type=payoff_type, params=payoff_params
+        )
+
     # Calculate Theoretical Global Scores (using the created matrix's C/D lists)
     N_agents = scenario["num_agents"]
     C_payoffs = payoff_matrix["C"]
@@ -243,6 +256,10 @@ def setup_experiment(
             T=payoff_params.get("T", 5),
             P=payoff_params.get("P", 1),
             pairwise_credit=scenario.get("pairwise_credit", "own"),
+            payoffs_for_degree=(
+                payoffs_for_degree if normalization == "neighborhood" else None
+            ),
+            keep_connected=scenario.get("keep_connected", False),
         )
 
     return env, theoretical_scores

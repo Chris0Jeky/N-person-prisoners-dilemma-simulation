@@ -34,7 +34,11 @@ class Environment:
             network_params: Parameters for network creation
             logger: Logger object (if None, uses the root logger)
             interaction_mode: Mode of interaction - "neighborhood" (original) or "pairwise"
-            **kwargs: Additional parameters including 2-player PD payoff values (R, S, T, P)
+            **kwargs: Additional parameters including 2-player PD payoff values
+                (R, S, T, P) and ``pairwise_credit``. "own" (default) teaches
+                each pairwise learner from its own action and reward.
+                "last_agent" reproduces releases up to 1.0.0, where every
+                learner was taught from the last agent's action and reward.
         """
         self.agents = agents
         self.payoff_matrix = payoff_matrix
@@ -48,6 +52,13 @@ class Environment:
         self.S = kwargs.get("S", 0)  # Sucker's payoff
         self.T = kwargs.get("T", 5)  # Temptation to defect
         self.P = kwargs.get("P", 1)  # Punishment for mutual defection
+
+        self.pairwise_credit = kwargs.get("pairwise_credit", "own")
+        if self.pairwise_credit not in ("own", "last_agent"):
+            raise ValueError(
+                "pairwise_credit must be 'own' or 'last_agent', "
+                f"got {self.pairwise_credit!r}"
+            )
 
         # Create network graph
         self.graph = self._create_network_graph()
@@ -404,9 +415,14 @@ class Environment:
                     ]
                 }
 
+                credited_id = (
+                    agent.agent_id
+                    if self.pairwise_credit == "own"
+                    else self.agents[-1].agent_id
+                )
                 agent.update_q_value(
-                    action=agent_moves_for_round[agent_id],
-                    reward=round_avg_payoffs_for_learning[agent_id],
+                    action=agent_moves_for_round[credited_id],
+                    reward=round_avg_payoffs_for_learning[credited_id],
                     next_state_actions=current_outcome_context,
                 )
 

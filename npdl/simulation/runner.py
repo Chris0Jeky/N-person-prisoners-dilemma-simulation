@@ -242,6 +242,7 @@ def setup_experiment(
             S=payoff_params.get("S", 0),
             T=payoff_params.get("T", 5),
             P=payoff_params.get("P", 1),
+            pairwise_credit=scenario.get("pairwise_credit", "own"),
         )
 
     return env, theoretical_scores

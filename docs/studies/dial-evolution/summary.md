@@ -11,7 +11,7 @@ With the paper's payoffs. First, whether my circle also groups me: blocks from f
 - Pairwise votes: mean cooperation (lowest to highest run) is 98% at 0.0001 (96% to 98%), 97% at 0.001 (95% to 98%), 92% at 0.003 (88% to 95%), 85% at 0.01 (82% to 90%), 60% at 0.03 (54% to 71%), 16% at 0.1 (15% to 17%), by the chance that a move goes wrong.
 - 2 co-players per vote: mean cooperation (lowest to highest run) is 85% at 0.0001 (23% to 98%), 55% at 0.001 (37% to 97%), 47% at 0.003 (19% to 96%), 70% at 0.01 (29% to 94%), 6% at 0.03 (6% to 6%), 11% at 0.1 (11% to 11%), by the chance that a move goes wrong.
 - 3 co-players per vote: mean cooperation (lowest to highest run) is 63% at 0.0001 (33% to 96%), 60% at 0.001 (27% to 97%), 63% at 0.003 (41% to 95%), 44% at 0.01 (12% to 82%), 34% at 0.03 (32% to 36%), 11% at 0.1 (11% to 12%), by the chance that a move goes wrong.
-- If mutations are rare, so that only two strategies ever meet, cooperation stays between 6% and 23% in every case, pairwise votes included. Standing variety is what lets it grow.
+- If mutations are rare, so that only two strategies ever meet, cooperation stays between 7% and 22% in every case, pairwise votes included. That model has 100 players and only all-or-nothing rules, so variety is not the only difference.
 - By mutation, with 1 per vote: 77% at 0.001 (45% to 95%), 75% at 0.003 (56% to 95%), 86% at 0.03 (85% to 87%).
 - By mutation, with 2 per vote: 36% at 0.001 (20% to 97%), 50% at 0.003 (18% to 96%), 51% at 0.03 (29% to 75%).
 - By mutation, with 3 per vote: 15% at 0.001 (2% to 47%), 42% at 0.003 (2% to 79%), 52% at 0.03 (33% to 78%).

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from npdl.social.evolution import evolve_repeated
-from npdl.social.games import linear_dilemma
+from npdl.social.games import custom_game, linear_dilemma
 from npdl.social.populations import evolve_population
 from npdl.social.repeated import pure_strategies, tables
 from npdl.social.votes import Voter, expected_cooperation, make_mutual_layout
@@ -37,9 +37,13 @@ def _circles(agents, explore):
 
 def _rare(vote_size, error, population, beta):
     n = vote_size + 1
-    result = evolve_repeated(
-        linear_dilemma(n), tables(pure_strategies(n)), population, beta, error
+    # Payoffs scaled as in evolve_population, so beta means the same in both
+    pay = linear_dilemma(n)
+    low, high = pay.defector[0], pay.cooperator[-1]
+    game = custom_game(
+        *((np.array([pay.cooperator, pay.defector]) - low) / (high - low))
     )
+    result = evolve_repeated(game, tables(pure_strategies(n)), population, beta, error)
     return {
         "part": "rare",
         "vote_size": vote_size,
@@ -249,7 +253,8 @@ def _say(table, p):
     out.append(
         "If mutations are rare, so that only two strategies ever meet, cooperation "
         f"stays between {rare['mean'].min():.0%} and {rare['mean'].max():.0%} in every "
-        "case, pairwise votes included. Standing variety is what lets it grow."
+        f"case, pairwise votes included. That model has {p['rare_population']} players "
+        "and only all-or-nothing rules, so variety is not the only difference."
     )
     for part, by, form in (
         ("mutation", "mutation", "{:g}"),

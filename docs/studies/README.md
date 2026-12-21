@@ -78,7 +78,8 @@ All with the paper's payoffs.
 - **The paper's noise ends it for all.** When 10% of moves go wrong, cooperation falls to
   16% with pairwise votes and 11% with shared ones.
 - **Rare mutation hides all of this.** If only two strategies ever meet, cooperation stays
-  below 23% at every vote size.
+  below 23% at every vote size. That exact model also has fewer players and only
+  all-or-nothing rules, so variety is not the only difference.
 - **Closed circles protect.** If the people who share my vote also share theirs, one
   defector does less damage: Tit-for-Tat agents cooperate 37.7% of the time against
   30.0% with overlapping circles (7 agents, two per vote, 10% exploration, exact).

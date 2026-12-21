@@ -45,6 +45,13 @@
   `n_person_*` learners read `learning_rate`, `epsilon` and the like from the scenario,
   and their Q-values are saved. `max_possible_payoff` is read. A misspelt setting is an
   error. No shipped scenario changes.
+- **`"pairwise_mode": "individual"` works in scenario files.** It crashed for every
+  scenario, and `scenarios/true_pairwise_scenarios.json` was refused. Each agent now
+  makes a separate move towards every opponent, with any registered strategy, and
+  the scenario's rounds and payoffs are used. Before, learners in this mode never
+  learned, and strategies it did not know always cooperated.
+- `npdl/simulation/scenarios.py` reads scenarios and sets them up; the runner only runs
+  and saves them.
 - New package `npdl.social`: a catalogue of multiplayer dilemmas with their
   equilibria, exact solutions of repeated n-player games between memory-one
   strategies (stochastic games included), evolution in finite populations, and

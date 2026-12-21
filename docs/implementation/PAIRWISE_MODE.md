@@ -34,9 +34,9 @@ The true pairwise implementation allows agents to make separate decisions for ea
 - Learning agents maintain separate Q-tables for each opponent relationship
 
 ### Strategy Behavior in True Pairwise
-- **Tit for Tat**: Defects if ANY specific opponent defected
-- **Proportional TFT**: Uses opponent-specific cooperation proportions
-- **Learning strategies**: Maintain separate states for each opponent
+- **Tit for Tat**: Answers each opponent with that opponent's last move
+- **All other strategies**: Every opponent faces its own copy of the agent, so memory
+  and learned values never mix. With a single opponent both modes play the same game
 
 ## Using Pairwise Modes
 
@@ -65,6 +65,15 @@ Run the simulation with:
 ```bash
 python run.py simulate --scenario_file your_scenarios.json
 ```
+
+Add `"pairwise_mode": "individual"` for a separate move towards every opponent. This
+mode also takes `"noise_level"` (chance that a move flips), `"episodes"` and
+`"reset_between_episodes"`. It needs a fully connected network and linear payoffs. The
+saved `*_rounds.csv` then has one row per move, with the opponent in `opponent_id`, and
+`payoff` is that of the single game.
+
+`scenarios/true_pairwise_scenarios.json` uses it, with a few strategies of its own
+whose names start with `true_pairwise_`.
 
 ### In Code
 

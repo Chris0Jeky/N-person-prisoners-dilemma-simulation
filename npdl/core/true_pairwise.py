@@ -181,6 +181,17 @@ class TruePairwiseAgent(ABC):
         memory.add_interaction(my_move, opponent_move, reward)
         self.total_score += reward
 
+    def learn(self, opponent_id: str, chosen_action: str, reward: float) -> None:
+        """Learn from a finished game. Fixed rules have nothing to do.
+
+        ``chosen_action`` is what the agent meant to do, before noise.
+        """
+
+    @property
+    def score(self) -> float:
+        """Sum of all payoffs so far, under the name other agents use."""
+        return self.total_score
+
     def get_overall_cooperation_rate(self) -> float:
         """Get cooperation rate across all opponents."""
         total_coops = sum(
@@ -213,6 +224,8 @@ class TruePairwiseAgent(ABC):
 class TruePairwiseTFT(TruePairwiseAgent):
     """Tit-for-Tat agent with opponent-specific responses."""
 
+    strategy_type = "true_pairwise_tft"
+
     def __init__(
         self, agent_id: str, nice: bool = True, forgiving_probability: float = 0.0
     ):
@@ -241,6 +254,8 @@ class TruePairwiseTFT(TruePairwiseAgent):
 class TruePairwiseGTFT(TruePairwiseAgent):
     """Generous Tit-for-Tat with opponent-specific generosity."""
 
+    strategy_type = "true_pairwise_gtft"
+
     def __init__(self, agent_id: str, generosity: float = 0.1):
         super().__init__(agent_id)
         self.generosity = generosity
@@ -264,6 +279,8 @@ class TruePairwiseGTFT(TruePairwiseAgent):
 
 class TruePairwisePavlov(TruePairwiseAgent):
     """Win-Stay/Lose-Shift with opponent-specific tracking."""
+
+    strategy_type = "true_pairwise_pavlov"
 
     def __init__(self, agent_id: str):
         super().__init__(agent_id)
@@ -289,6 +306,8 @@ class TruePairwisePavlov(TruePairwiseAgent):
 
 class TruePairwiseQLearning(TruePairwiseAgent):
     """Q-Learning agent with separate Q-tables for each opponent."""
+
+    strategy_type = "true_pairwise_q_learning"
 
     def __init__(
         self,
@@ -405,6 +424,8 @@ class TruePairwiseQLearning(TruePairwiseAgent):
 class TruePairwiseAdaptive(TruePairwiseAgent):
     """Adaptive agent that switches strategies based on opponent behavior."""
 
+    strategy_type = "true_pairwise_adaptive"
+
     def __init__(self, agent_id: str, assessment_period: int = 10):
         super().__init__(agent_id)
         self.assessment_period = assessment_period
@@ -486,12 +507,15 @@ class TruePairwiseEnvironment:
         rounds_per_episode: int = 100,
         noise_level: float = 0.0,
         reset_between_episodes: bool = True,
+        payoffs: Tuple[float, float, float, float] = (3, 0, 5, 1),
     ):
+        """Set up the games; ``payoffs`` are R, S, T and P."""
         self.agents = {agent.agent_id: agent for agent in agents}
         self.episodes = episodes
         self.rounds_per_episode = rounds_per_episode
         self.noise_level = noise_level
         self.reset_between_episodes = reset_between_episodes
+        self.payoffs = payoffs
         self.history = []
         self.round_data = []
 
@@ -529,7 +553,9 @@ class TruePairwiseEnvironment:
         actual_action2 = self.add_noise(action2)
 
         # Calculate payoffs
-        payoff1, payoff2 = get_pairwise_payoffs(actual_action1, actual_action2)
+        payoff1, payoff2 = get_pairwise_payoffs(
+            actual_action1, actual_action2, *self.payoffs
+        )
 
         # Update memories
         agent1.update_memory(agent2_id, actual_action1, actual_action2, payoff1)
@@ -543,6 +569,9 @@ class TruePairwiseEnvironment:
         if isinstance(agent2, TruePairwiseQLearning):
             next_state2 = agent2.get_state_for_opponent(agent1_id)
             agent2.update_q_value(agent1_id, state2, action2, payoff2, next_state2)
+
+        agent1.learn(agent2_id, action1, payoff1)
+        agent2.learn(agent1_id, action2, payoff2)
 
         return {
             "round": round_num,

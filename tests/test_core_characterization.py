@@ -93,26 +93,22 @@ def test_adapter_pavlov_reward_boundary(my_move, reward, expected):
     assert adapter.choose_action_for_opponent("other", 1) == expected
 
 
-def test_adapter_q_learning_uses_opponent_context_and_restores_base_memory():
+def test_adapter_learners_keep_what_they_learn_about_each_opponent_apart():
     base = Agent(10, strategy="q_learning", epsilon=0, state_type="proportion")
-    base.update_memory("cooperate", {99: "cooperate"}, 3)
-    original_memory = base.memory
     base.q_values = {
         (0.0,): {"cooperate": 0, "defect": 4},
         (1.0,): {"cooperate": 4, "defect": 0},
     }
     adapter = TruePairwiseAgentAdapter(base)
-    adapter.update_memory("defector", "cooperate", "defect", 0)
-    adapter.update_memory("cooperator", "cooperate", "cooperate", 3)
+    for name, move, reward in (("defector", "defect", 0), ("friend", "cooperate", 3)):
+        adapter.choose_action_for_opponent(name, 0)
+        adapter.update_memory(name, "cooperate", move, reward)
+        adapter.learn(name, "cooperate", reward)
     assert adapter.choose_action_for_opponent("defector", 1) == "defect"
-    assert base.last_state_representation == (0.0,)
-    assert base.memory is original_memory
-    assert adapter.choose_action_for_opponent("cooperator", 1) == "cooperate"
-    assert base.last_state_representation == (1.0,)
-    assert base.memory is original_memory
-    assert list(base.memory) == [
-        {"my_move": "cooperate", "neighbor_moves": {99: "cooperate"}, "reward": 3}
-    ]
+    assert adapter.choose_action_for_opponent("friend", 1) == "cooperate"
+    # What was learned sits under the opponent, and the agent given stays as it was
+    assert ("friend", (1.0,)) in adapter.q_values
+    assert set(base.q_values) == {(0.0,), (1.0,)} and not base.memory
 
 
 # true_pairwise: independent Q-tables, state boundaries, and noisy outcomes.

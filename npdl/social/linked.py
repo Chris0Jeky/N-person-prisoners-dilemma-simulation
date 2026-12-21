@@ -70,7 +70,7 @@ class LinkedOutcome(NamedTuple):
 
     Attributes:
         contributions: Share of rounds in which players contribute.
-        favours: Share of possible favours that are done.
+        favours: Share of possible favours that they do.
         share: Time each type holds the population.
         types: ``types[i]`` is ``(contributes, rule)``. Bit ``4 * own + 2 * c + h``
             of the rule says whether to help a partner after having helped it
@@ -193,9 +193,9 @@ def evolve_linked(
     )
     fixation = fixation_probability(pi_mutant, pi_resident, beta)
     share = rare_mutation_distribution(fixation)
-    return LinkedOutcome(
-        float(share @ rate), float(share @ np.diag(gives)), share, types
-    )
+    # Partners are guardians or players of the resident's own type
+    favours = ((free - 1) * np.diag(gives) + fixed * helped_guard) / others
+    return LinkedOutcome(float(share @ rate), float(share @ favours), share, types)
 
 
 @njit(cache=True)
@@ -259,7 +259,9 @@ def _learn_linked(
                 came = given[partner[i, a], back_at[i, a]]
                 helped += came
                 reward[i, a] = (1 - discount) * (worth * came - cost * given[i, a])
+            # The whole payoff of the round, favours done included
             earned = back * total - paid * put[i] + worth * helped
+            earned -= cost * given[i].sum()
             after = put[i] * (m + 1) + helped
             best = max(public[i, after, 0], public[i, after, 1])
             target = (1 - discount) * earned + discount * best

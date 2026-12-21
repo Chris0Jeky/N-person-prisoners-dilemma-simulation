@@ -10,8 +10,8 @@ Every round each player contributes or not to a public good of the whole group, 
 - The favours themselves do well: they are done 93% to 97% of the time once a fifth of the stakes is private. Friends keep helping each other and overlook what the other does to the group, because refusing a friend costs the one who refuses.
 - If contributions stay hidden, so that favours can only answer favours, players contribute at most 1.0% of the time, which is their error rate.
 - Some people may insist: guardians always contribute and only help people who do. For everybody else to contribute half the time, guardians must make up more than 80% with 5 players and 30% private; more than 80% with 20 players and 30% private; more than 80% with 80 players and 30% private; 46% with 5 players and 50% private; 54% with 20 players and 50% private; 56% with 80 players and 50% private; 40% with 5 players and 70% private; 44% with 20 players and 70% private; 45% with 80 players and 70% private.
-- Q-learners in groups of 5 contribute 5.0% at 0%, 5.2% at 10%, 6.7% at 20%, 8.6% at 30%, 11.4% at 40%, 14.9% at 50%, 18.9% at 60%, 22.6% at 70%, 28.7% at 80% private (their exploration alone gives 5%).
-- Q-learners in groups of 20 contribute 5.0% at 0%, 5.0% at 10%, 5.9% at 20%, 7.4% at 30%, 9.4% at 40%, 12.6% at 50%, 16.0% at 60%, 20.4% at 70%, 26.2% at 80% private (their exploration alone gives 5%).
+- Q-learners in groups of 5 contribute 5.0% at 0%, 5.1% at 10%, 6.1% at 20%, 8.0% at 30%, 10.6% at 40%, 14.0% at 50%, 18.1% at 60%, 22.3% at 70%, 29.7% at 80% private (their exploration alone gives 5%).
+- Q-learners in groups of 20 contribute 5.0% at 0%, 5.0% at 10%, 5.5% at 20%, 6.8% at 30%, 8.6% at 40%, 11.3% at 50%, 15.1% at 60%, 19.7% at 70%, 25.9% at 80% private (their exploration alone gives 5%).
 
 ## Parameters
 

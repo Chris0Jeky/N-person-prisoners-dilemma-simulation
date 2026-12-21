@@ -5,8 +5,7 @@ import pandas as pd
 
 from npdl.social.linked import LinkedGame, evolve_linked, learn_linked, needed_share
 from npdl.studies import style
-from npdl.studies.catalogue import _crossing
-from npdl.studies.core import Study, mean_and_error, study
+from npdl.studies.core import Study, crossing, mean_and_error, study
 
 
 def _evolve(part, n, multiplier, gain, share, linked, guardians, error, size, beta):
@@ -182,7 +181,7 @@ def _say(table, p):
     guarded = table[table.part == "guardians"]
     parts = []
     for (s, n), rows in guarded.groupby(["share", "n"]):
-        half = _crossing(
+        half = crossing(
             rows.rename(columns={"contributions": "cooperation"}), "guardians"
         )
         top = rows.guardians.max()

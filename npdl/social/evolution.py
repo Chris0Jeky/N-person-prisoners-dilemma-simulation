@@ -219,7 +219,6 @@ def population_chain(
     """
     if not 0 < mutation <= 1:
         raise ValueError("mutation must lie in (0, 1] for a unique distribution")
-    n = game.n
     group_c = np.concatenate([[0.0], game.cooperator])
     group_d = np.concatenate([game.defector, [0.0]])
     pi_c, pi_d = expected_payoffs(group_c, group_d, size)

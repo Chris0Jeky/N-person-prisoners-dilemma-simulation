@@ -7,7 +7,7 @@ The code has two engines, a layer of studies on top, and one way to record runs.
 | Games | `npdl/social/games.py` | A dilemma is a table of payoffs. Every calculation in `npdl.social` takes one. |
 | Reference engine | `npdl/core/` | One population, agent by agent, with every strategy and learner of the original project. |
 | Calculations | `npdl/social/` | Exact solutions and batched simulation for one kind of question per module. |
-| Studies | `npdl/studies/` | A named question: parameters, table, figure, findings. |
+| Studies | `npdl/studies/` | One module per question: parameters, table, figure, findings. |
 | Provenance | `npdl/experiments/` | Seeds, resolved parameters and file hashes for any run. |
 | Command line | `npdl/cli.py`, `run.py` | `simulate`, `study`, `visualize`, `interactive`. |
 
@@ -27,7 +27,7 @@ The code has two engines, a layer of studies on top, and one way to record runs.
 | A memory-one strategy | A function that returns a `MemoryOne` table. |
 | A strategy with state or learning | A `Strategy` subclass in `npdl/core/agents.py`, listed in `create_strategy`. |
 | An institution | A payoff function by head count, passed to `evolve_types`. |
-| A study | One `Study(...)` entry; see [studies](studies/README.md). |
+| A study | A module in `npdl/studies/` with one `Study(...)` entry; see [studies](studies/README.md). |
 
 ## Rules that keep results trustworthy
 
@@ -35,6 +35,8 @@ The code has two engines, a layer of studies on top, and one way to record runs.
   second implementation. The tests name the source.
 - Randomness comes from one seeded generator per call. Worker count never changes
   a result.
+- `python run.py study check all` computes the published studies again and compares
+  every number.
 - `tests/fixtures/` pins the reference engine byte for byte, and
   `tests/test_reference_engine_equivalence.py` compares its fast path with the
   original loop.

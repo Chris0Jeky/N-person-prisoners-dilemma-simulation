@@ -7,8 +7,7 @@ from npdl.social.games import linear_dilemma, public_goods
 from npdl.social.learning import learn_together, stability_margin
 from npdl.social.repeated import all_d, all_or_none
 from npdl.studies import style
-from npdl.studies.catalogue import _crossing
-from npdl.studies.core import Study, mean_and_error, study
+from npdl.studies.core import Study, crossing, mean_and_error, study
 
 STARTS = {"cooperating": all_or_none, "defecting": all_d}
 
@@ -98,7 +97,7 @@ def thresholds(table: pd.DataFrame) -> pd.DataFrame:
             {
                 **dict(zip(keys, key)),
                 "predicted": part.predicted.iloc[0],
-                "simulated": _crossing(part.sort_values("x"), "x"),
+                "simulated": crossing(part.sort_values("x"), "x"),
             }
         )
     return pd.DataFrame(rows)
@@ -217,7 +216,7 @@ def _say(table, p):
     now = ", ".join(f"{v[3.0]:.1%} with {n}" for n, v in at.items() if 3.0 in v.index)
     need = []
     for n, rows in paper.groupby("n"):
-        x = _crossing(rows, "x")
+        x = crossing(rows, "x")
         top = rows.x.max()
         need.append(f"{x:.2f} with {n}" if x == x else f"more than {top:g} with {n}")
     out.append(

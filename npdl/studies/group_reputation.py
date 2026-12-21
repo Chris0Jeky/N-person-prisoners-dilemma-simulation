@@ -5,8 +5,8 @@ import pandas as pd
 
 from npdl.social.reputation import stable_norms
 from npdl.studies import style
-from npdl.studies.catalogue import stable_all_or_none
 from npdl.studies.core import Study, study
+from npdl.studies.group_size import stable_all_or_none
 
 
 def _norms(n, noise, coarse, multipliers):

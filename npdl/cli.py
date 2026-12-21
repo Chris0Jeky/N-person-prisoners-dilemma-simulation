@@ -8,8 +8,9 @@ and launching the visualization dashboard.
 import argparse
 import importlib.util
 import json
-import os
 import sys
+import time
+from pathlib import Path
 
 
 def check_dependencies(package_names):
@@ -121,38 +122,67 @@ def run_interactive():
         return 1
 
 
+def _study_overrides(items):
+    """Turn ``name=value`` strings, values in JSON, into a dictionary."""
+    overrides = {}
+    for item in items or []:
+        key, separator, value = item.partition("=")
+        if not separator:
+            raise ValueError(f"--set needs name=value, got {item!r}")
+        try:
+            overrides[key] = json.loads(value)
+        except json.JSONDecodeError:
+            raise ValueError(
+                f"--set {key}: {value!r} is not a number, list or quoted string"
+            ) from None
+    return overrides
+
+
 def run_study_command(args):
-    """List studies or run them."""
-    from npdl.studies import STUDIES, run_study
+    """List, run or check studies."""
+    from npdl.studies import STUDIES, check_study, run_studies
+    from npdl.studies.core import workers
 
     if args.study_command == "list":
         for name, entry in STUDIES.items():
             print(f"{name:20} {entry.question}")
         return 0
 
-    overrides = {}
-    for item in args.set or []:
-        key, separator, value = item.partition("=")
-        if not separator:
-            print(f"--set needs name=value, got {item!r}")
-            return 2
-        try:
-            overrides[key] = json.loads(value)
-        except json.JSONDecodeError:
-            print(f"--set {key}: {value!r} is not a number, list or quoted string")
-            return 2
-    names = list(STUDIES) if args.name == "all" else [args.name]
-    if len(names) > 1 and overrides:
-        print("--set applies to one study at a time")
+    names = list(STUDIES) if "all" in args.name else args.name
+    start = time.perf_counter()
+
+    def seconds():
+        nonlocal start
+        begin, start = start, time.perf_counter()
+        return f"{start - begin:.0f} s"
+
+    try:
+        if args.study_command == "check":
+            missing = [n for n in names if not (Path(args.saved) / n).is_dir()]
+            if missing:
+                raise ValueError(f"nothing saved in {args.saved} for {missing}")
+            failed = False
+            with workers(args.jobs) as run:
+                for name in names:
+                    problems = check_study(Path(args.saved) / name, run)
+                    failed = failed or bool(problems)
+                    print(
+                        f"{name:20} {'DIFFERS' if problems else 'same'} ({seconds()})"
+                    )
+                    for problem in problems:
+                        print(f"  {problem}")
+            return 1 if failed else 0
+
+        overrides = _study_overrides(args.set)
+        if len(names) > 1 and overrides:
+            raise ValueError("--set applies to one study at a time")
+        for folder in run_studies(names, args.out, args.quick, args.jobs, overrides):
+            summary = (folder / "summary.md").read_text(encoding="utf-8")
+            print(summary.split("## Param")[0])
+            print(f"Saved in {folder} ({seconds()})\n", flush=True)
+    except ValueError as error:
+        print(error)
         return 2
-    for name in names:
-        try:
-            folder = run_study(name, args.out, args.quick, args.jobs, overrides)
-        except ValueError as error:
-            print(error)
-            return 2
-        print((folder / "summary.md").read_text(encoding="utf-8").split("## Param")[0])
-        print(f"Saved in {folder}\n")
     return 0
 
 
@@ -214,8 +244,8 @@ def main():
     )
     study_commands = study_parser.add_subparsers(dest="study_command", required=True)
     study_commands.add_parser("list", help="List the studies and their questions")
-    study_run = study_commands.add_parser("run", help="Run one study, or all")
-    study_run.add_argument("name", help="Study name, or 'all'")
+    study_run = study_commands.add_parser("run", help="Run studies")
+    study_run.add_argument("name", nargs="+", help="Study names, or 'all'")
     study_run.add_argument(
         "--quick", action="store_true", help="Small version that finishes in seconds"
     )
@@ -226,6 +256,15 @@ def main():
         action="append",
         metavar="NAME=VALUE",
         help="Override a parameter; VALUE is JSON, e.g. --set agents=25",
+    )
+
+    study_check = study_commands.add_parser(
+        "check", help="Compute saved studies again and compare the numbers"
+    )
+    study_check.add_argument("name", nargs="+", help="Study names, or 'all'")
+    study_check.add_argument("--jobs", type=int, default=1, help="Worker processes")
+    study_check.add_argument(
+        "--saved", default="docs/studies", help="Directory with one folder per study"
     )
 
     # Visualization command

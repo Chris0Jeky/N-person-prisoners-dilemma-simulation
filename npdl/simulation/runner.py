@@ -10,6 +10,9 @@ import logging
 import os
 import random
 import time
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
@@ -235,6 +238,10 @@ def setup_experiment(
             network_params=scenario.get("network_params", {}),
             logger=logger,
             interaction_mode=interaction_mode,
+            R=payoff_params.get("R", 3),
+            S=payoff_params.get("S", 0),
+            T=payoff_params.get("T", 5),
+            P=payoff_params.get("P", 1),
         )
 
     return env, theoretical_scores
@@ -338,25 +345,22 @@ def save_results(
     df_agent.to_csv(agent_filename, index=False)
 
     # Save round-by-round data
-    round_data = []
-    for round_result in round_results:
-        round_num = round_result["round"]
-        moves = round_result["moves"]
-        payoffs = round_result["payoffs"]
-        for agent_id, move in moves.items():
-            payoff = payoffs.get(agent_id, None)
-            agent = next((a for a in agents if a.agent_id == agent_id), None)
-            round_data.append(
-                {
-                    "scenario_name": scenario_name,
-                    "run_number": run_number,
-                    "round": round_num,
-                    "agent_id": agent_id,
-                    "move": move,
-                    "payoff": payoff,
-                    "strategy": agent.strategy_type if agent else None,
-                }
-            )
+    strategy_of: Dict[Any, str] = {}
+    for agent in agents:
+        strategy_of.setdefault(agent.agent_id, agent.strategy_type)
+    round_data = [
+        {
+            "scenario_name": scenario_name,
+            "run_number": run_number,
+            "round": round_result["round"],
+            "agent_id": agent_id,
+            "move": move,
+            "payoff": round_result["payoffs"].get(agent_id),
+            "strategy": strategy_of.get(agent_id),
+        }
+        for round_result in round_results
+        for agent_id, move in round_result["moves"].items()
+    ]
     df_rounds = pd.DataFrame(round_data)
     rounds_filename = os.path.join(run_dir, f"{base_filename}_rounds.csv")
     df_rounds.to_csv(rounds_filename, index=False)
@@ -461,6 +465,136 @@ def print_comparative_summary(
     print("\n=== END OF AGGREGATED COMPARATIVE SUMMARY ===\n")
 
 
+@dataclass
+class RunOutcome:
+    """What one seeded run of one scenario produced."""
+
+    run_number: int
+    metrics: Optional[Dict[str, float]] = None
+    seconds: float = 0.0
+    error: Optional[str] = None
+    save_error: Optional[str] = None
+
+
+def _summarise_run(agents, round_results) -> Dict[str, float]:
+    """Reduce a finished run to the numbers the comparative summary uses."""
+    final_moves = round_results[-1]["moves"]
+    scores_by_strategy: Dict[str, List[float]] = {}
+    for agent in agents:
+        scores_by_strategy.setdefault(agent.strategy_type, []).append(agent.score)
+    return {
+        "final_coop_rate": list(final_moves.values()).count("cooperate")
+        / len(final_moves),
+        "final_global_score": sum(agent.score for agent in agents),
+        "final_max_strategy_score": max(
+            (sum(scores) / len(scores) for scores in scores_by_strategy.values()),
+            default=0,
+        ),
+    }
+
+
+def execute_run(
+    scenario: Dict[str, Any],
+    run_number: int,
+    theoretical_scores: Dict[str, float],
+    results_dir: str,
+    logger: Optional[logging.Logger] = None,
+) -> RunOutcome:
+    """Set up, simulate and save one run, seeded by its run number.
+
+    The run reseeds the global generators itself, so its results do not depend
+    on which process executes it or on what ran before it.
+    """
+    logger = logger or logging.getLogger(__name__)
+    scenario_name = scenario["scenario_name"]
+    random.seed(run_number)
+    np.random.seed(run_number)
+
+    # Setup FRESH agents and environment for EACH run
+    try:
+        env, _ = setup_experiment(scenario, logger)
+    except (ValueError, KeyError) as e:
+        return RunOutcome(
+            run_number,
+            error=f"Error setting up run {run_number} for scenario {scenario_name}: {e}",
+        )
+
+    start = time.time()
+    try:
+        from npdl.core.true_pairwise_adapter import TruePairwiseSimulationAdapter
+
+        if isinstance(env, TruePairwiseSimulationAdapter):
+            env.run()
+            round_results = env.get_results_for_analysis()["rounds"]
+        else:
+            round_results = env.run_simulation(
+                scenario["num_rounds"],
+                logging_interval=scenario.get("logging_interval", 10),
+                use_global_bonus=scenario.get("use_global_bonus", False),
+                rewiring_interval=scenario.get("rewiring_interval", 0),
+                rewiring_prob=scenario.get("rewiring_prob", 0.0),
+            )
+    except Exception as e:
+        return RunOutcome(
+            run_number,
+            error=f"Error running simulation for {scenario_name} run {run_number}: {e}",
+        )
+    seconds = time.time() - start
+
+    log_experiment_summary(
+        scenario, run_number, env.agents, round_results, theoretical_scores, logger
+    )
+
+    try:
+        save_results(
+            scenario_name,
+            run_number,
+            env.agents,
+            round_results,
+            results_dir=results_dir,
+            logger=logger,
+            env=env,
+            effective_payoff_type=scenario.get("payoff_type", "linear"),
+        )
+    except Exception as e:
+        logger.debug("Saving failed", exc_info=True)
+        return RunOutcome(
+            run_number,
+            seconds=seconds,
+            save_error=f"Error saving results for {scenario_name} run {run_number}: {e}",
+        )
+
+    return RunOutcome(run_number, _summarise_run(env.agents, round_results), seconds)
+
+
+def _quiet_worker() -> None:
+    """Keep worker processes off the parent's log; the parent logs outcomes."""
+    logging.disable(logging.CRITICAL)
+
+
+def _iterate_runs(scenario, num_runs, theoretical_scores, results_dir, logger, pool):
+    """Yield run outcomes in run order, from this process or a worker pool."""
+    if pool is None:
+        for run_number in range(num_runs):
+            logger.info(
+                f"Starting Run {run_number}/{num_runs} for {scenario['scenario_name']}..."
+            )
+            yield execute_run(
+                scenario, run_number, theoretical_scores, results_dir, logger
+            )
+        return
+    futures = [
+        pool.submit(execute_run, scenario, run_number, theoretical_scores, results_dir)
+        for run_number in range(num_runs)
+    ]
+    try:
+        for future in futures:
+            yield future.result()
+    finally:
+        for future in futures:
+            future.cancel()
+
+
 def run_simulation(
     enhanced: bool = False,
     scenario_file: str = "scenarios/scenarios.json",
@@ -469,6 +603,7 @@ def run_simulation(
     analyze: bool = False,
     verbose: bool = False,
     num_runs: int = 10,
+    jobs: int = 1,
 ) -> int:
     """Run N-person IPD simulation with the specified parameters.
 
@@ -480,11 +615,16 @@ def run_simulation(
         analyze: Whether to run analysis after simulation
         verbose: Whether to enable verbose logging
         num_runs: Number of runs per scenario
+        jobs: Worker processes for the runs. Results do not depend on it; the
+            per-round log lines are only written when it is 1.
 
     Returns:
         Exit code (0 if every scenario/run succeeds, non-zero for any failure).
         Caught setup/simulation errors are logged and skipped so later work can finish.
     """
+    if jobs < 1:
+        raise ValueError(f"jobs must be at least 1, got {jobs}")
+
     # Set up logging
     if not os.path.exists(log_dir):
         os.makedirs(log_dir)
@@ -495,11 +635,8 @@ def run_simulation(
 
     logger.info(f"Starting N-person IPD experiments: {num_runs} runs per scenario.")
 
-    # Load scenarios
-    scenario_base_dir = "scenarios"
     if enhanced:
-        scenario_filename = "enhanced_scenarios.json"
-        scenario_file = os.path.join(scenario_base_dir, scenario_filename)
+        scenario_file = os.path.join("scenarios", "enhanced_scenarios.json")
         logger.info(f"Using enhanced scenarios from {scenario_file}")
 
     try:
@@ -513,152 +650,53 @@ def run_simulation(
     scenario_results_aggregated = {}
     had_simulation_error = False
 
-    # Run experiments - Outer loop for scenarios, inner loop for runs
-    for scenario in scenarios:
-        scenario_name = scenario["scenario_name"]
-        logger.info(f"--- Starting Scenario: {scenario_name} ---")
-        scenario_run_results = []  # Store results for each run of this scenario
+    pool = (
+        ProcessPoolExecutor(max_workers=jobs, initializer=_quiet_worker)
+        if jobs > 1
+        else None
+    )
+    with pool or nullcontext():
+        for scenario in scenarios:
+            scenario_name = scenario["scenario_name"]
+            logger.info(f"--- Starting Scenario: {scenario_name} ---")
 
-        # Setup environment once to get theoretical scores (assuming N doesn't change)
-        try:
-            _, theoretical_scores = setup_experiment(scenario, logger)
-        except (ValueError, KeyError) as e:
-            logger.error(f"Error setting up scenario {scenario_name}: {e}")
-            had_simulation_error = True
-            continue
-
-        for run_number in range(num_runs):
-            logger.info(f"Starting Run {run_number}/{num_runs} for {scenario_name}...")
-            random.seed(run_number)  # Set seed for reproducibility within run
-            np.random.seed(run_number)  # Seed numpy as well if used by strategies/env
-
-            # Setup FRESH agents and environment for EACH run
+            # Setup once to get theoretical scores (assuming N doesn't change)
             try:
-                env, _ = setup_experiment(
-                    scenario, logger
-                )  # Recalculates theoretical scores, but that's ok
+                _, theoretical_scores = setup_experiment(scenario, logger)
             except (ValueError, KeyError) as e:
-                logger.error(
-                    f"Error setting up run {run_number} for scenario {scenario_name}: {e}"
-                )
+                logger.error(f"Error setting up scenario {scenario_name}: {e}")
                 had_simulation_error = True
                 continue
 
-            # Run simulation for this run
-            start_run_time = time.time()
-            try:
-                # Check if we're using the true pairwise adapter
-                from npdl.core.true_pairwise_adapter import (
-                    TruePairwiseSimulationAdapter,
+            run_metrics = []
+            for outcome in _iterate_runs(
+                scenario, num_runs, theoretical_scores, results_dir, logger, pool
+            ):
+                if outcome.save_error is not None:
+                    logger.error(outcome.save_error)
+                    return 1
+                if outcome.metrics is None:
+                    logger.error(outcome.error)
+                    had_simulation_error = True
+                    continue
+                run_metrics.append(outcome.metrics)
+                logger.info(
+                    f"Completed Run {outcome.run_number} for {scenario_name} "
+                    f"in {outcome.seconds:.2f} seconds"
                 )
 
-                if isinstance(env, TruePairwiseSimulationAdapter):
-                    # Run true pairwise simulation
-                    simulation_results = env.run()
-                    # Convert results to expected format
-                    round_results = env.get_results_for_analysis()["rounds"]
-                else:
-                    # Standard environment simulation
-                    round_results = env.run_simulation(
-                        scenario["num_rounds"],
-                        logging_interval=scenario.get("logging_interval", 10),
-                        use_global_bonus=scenario.get("use_global_bonus", False),
-                        rewiring_interval=scenario.get("rewiring_interval", 0),
-                        rewiring_prob=scenario.get("rewiring_prob", 0.0),
-                    )
-            except Exception as e:
-                logger.error(
-                    f"Error running simulation for {scenario_name} run {run_number}: {e}"
-                )
-                had_simulation_error = True
-                continue
-
-            run_execution_time = time.time() - start_run_time
-
-            # Log summary for this specific run
-            from npdl.core.true_pairwise_adapter import TruePairwiseSimulationAdapter
-
-            agents_list = (
-                env.agents
-                if isinstance(env, TruePairwiseSimulationAdapter)
-                else env.agents
-            )
-
-            log_experiment_summary(
-                scenario,
-                run_number,
-                agents_list,
-                round_results,
-                theoretical_scores,
-                logger,
-            )
-
-            # Save results for this specific run
-            try:
-                save_results(
-                    scenario_name,
-                    run_number,
-                    agents_list,
-                    round_results,
-                    results_dir=results_dir,
-                    logger=logger,
-                    env=env,
-                    effective_payoff_type=scenario.get("payoff_type", "linear"),
-                )
-            except Exception as e:
-                logger.error(
-                    f"Error saving results for {scenario_name} run {run_number}: {e}",
-                    exc_info=True,
-                )
-                return 1
-
-            # Store key results for aggregation
-            final_round = round_results[-1]
-            final_coop_rate = sum(
-                1 for move in final_round["moves"].values() if move == "cooperate"
-            ) / len(final_round["moves"])
-            final_global_score = sum(agent.score for agent in env.agents)
-            # Find winning strategy score for this run
-            strategies = {}
-            for agent in env.agents:
-                if agent.strategy_type not in strategies:
-                    strategies[agent.strategy_type] = []
-                strategies[agent.strategy_type].append(agent)
-            max_score_this_run = 0
-            if strategies:
-                avg_scores = [
-                    (s, sum(a.score for a in ags) / len(ags))
-                    for s, ags in strategies.items()
-                ]
-                max_score_this_run = max(avg_scores, key=lambda x: x[1])[1]
-
-            scenario_run_results.append(
-                {
-                    "final_coop_rate": final_coop_rate,
-                    "final_global_score": final_global_score,
-                    "final_max_strategy_score": max_score_this_run,
+            if run_metrics:
+                coop = [m["final_coop_rate"] for m in run_metrics]
+                total = [m["final_global_score"] for m in run_metrics]
+                best = [m["final_max_strategy_score"] for m in run_metrics]
+                scenario_results_aggregated[scenario_name] = {
+                    "avg_final_coop_rate": np.mean(coop),
+                    "std_final_coop_rate": np.std(coop),
+                    "avg_final_global_score": np.mean(total),
+                    "std_final_global_score": np.std(total),
+                    "avg_final_max_score": np.mean(best),
                 }
-            )
-            logger.info(
-                f"Completed Run {run_number} for {scenario_name} in {run_execution_time:.2f} seconds"
-            )
-
-        # Aggregate results for this scenario
-        if scenario_run_results:
-            all_coop_rates = [r["final_coop_rate"] for r in scenario_run_results]
-            all_global_scores = [r["final_global_score"] for r in scenario_run_results]
-            all_max_scores = [
-                r["final_max_strategy_score"] for r in scenario_run_results
-            ]
-
-            scenario_results_aggregated[scenario_name] = {
-                "avg_final_coop_rate": np.mean(all_coop_rates),
-                "std_final_coop_rate": np.std(all_coop_rates),
-                "avg_final_global_score": np.mean(all_global_scores),
-                "std_final_global_score": np.std(all_global_scores),
-                "avg_final_max_score": np.mean(all_max_scores),
-            }
-        logger.info(f"--- Completed Scenario: {scenario_name} ---")
+            logger.info(f"--- Completed Scenario: {scenario_name} ---")
 
     # Print comparative summary using aggregated results
     print_comparative_summary(scenario_results_aggregated, logger)

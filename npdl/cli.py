@@ -63,6 +63,8 @@ def run_simulation(args):
             "log_dir": args.log_dir,
             "analyze": args.analyze,
             "verbose": args.verbose,
+            "num_runs": args.num_runs,
+            "jobs": args.jobs,
         }
 
         # Run the simulation with the given configuration
@@ -139,6 +141,18 @@ def main():
         type=str,
         default="scenarios/scenarios.json",
         help="Path to the JSON file containing scenario definitions.",
+    )
+    sim_parser.add_argument(
+        "--num_runs",
+        type=int,
+        default=10,
+        help="Number of runs (seeds) per scenario.",
+    )
+    sim_parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="Worker processes. Results are identical whatever the number.",
     )
     sim_parser.add_argument(
         "--results_dir",

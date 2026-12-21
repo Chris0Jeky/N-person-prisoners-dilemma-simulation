@@ -104,7 +104,7 @@ class TitForTatStrategy(Strategy):
             if not specific_moves:  # No opponents played against this agent
                 return "cooperate"
             # True TFT: defect if ANY specific opponent defected
-            if any(move == "defect" for move in specific_moves.values()):
+            if "defect" in specific_moves.values():
                 return "defect"
             return "cooperate"  # All specific opponents cooperated
 
@@ -128,7 +128,7 @@ class TitForTatStrategy(Strategy):
             if not neighbor_moves:
                 return "cooperate"
 
-            cooperation_count = sum(1 for move in neighbor_moves if move == "cooperate")
+            cooperation_count = neighbor_moves.count("cooperate")
             cooperation_proportion = cooperation_count / len(neighbor_moves)
 
             # Cooperate if the proportion of cooperating neighbors meets the threshold
@@ -169,9 +169,7 @@ class ProportionalTitForTatStrategy(Strategy):
             specific_moves = interaction_context["specific_opponent_moves"]
             if not specific_moves:
                 return "cooperate"
-            cooperation_count = sum(
-                1 for move in specific_moves.values() if move == "cooperate"
-            )
+            cooperation_count = list(specific_moves.values()).count("cooperate")
             cooperation_proportion = cooperation_count / len(specific_moves)
             return "cooperate" if random.random() < cooperation_proportion else "defect"
 
@@ -188,7 +186,7 @@ class ProportionalTitForTatStrategy(Strategy):
             neighbor_moves = list(interaction_context.values())
             if not neighbor_moves:
                 return "cooperate"
-            cooperation_count = sum(1 for move in neighbor_moves if move == "cooperate")
+            cooperation_count = neighbor_moves.count("cooperate")
             cooperation_proportion = cooperation_count / len(neighbor_moves)
             return "cooperate" if random.random() < cooperation_proportion else "defect"
 
@@ -218,7 +216,7 @@ class GenerousTitForTatStrategy(Strategy):
             specific_moves = interaction_context["specific_opponent_moves"]
             if not specific_moves:
                 return "cooperate"
-            if any(move == "defect" for move in specific_moves.values()):
+            if "defect" in specific_moves.values():
                 any_defected_flag = True
 
         # CASE 2: Pairwise mode fallback or general aggregate
@@ -233,7 +231,7 @@ class GenerousTitForTatStrategy(Strategy):
         # CASE 3: Standard neighborhood mode
         elif isinstance(interaction_context, dict) and interaction_context:
             # GTFT traditionally reacts to a single opponent's move. Here, if any neighbor defects.
-            if any(move == "defect" for move in interaction_context.values()):
+            if "defect" in interaction_context.values():
                 any_defected_flag = True
         else:  # No context or empty context
             return "cooperate"
@@ -262,7 +260,7 @@ class SuspiciousTitForTatStrategy(Strategy):
             specific_moves = interaction_context["specific_opponent_moves"]
             if not specific_moves:
                 return "defect"  # No opponents, maintain suspicion
-            if any(move == "defect" for move in specific_moves.values()):
+            if "defect" in specific_moves.values():
                 return "defect"
             return "cooperate"
 
@@ -522,8 +520,8 @@ class QLearningStrategy(Strategy):
             if num_neighbors == 0:
                 return "no_neighbors"  # Should be caught by empty interaction_context earlier
 
-            num_cooperating_neighbors = sum(
-                1 for move in interaction_context.values() if move == "cooperate"
+            num_cooperating_neighbors = list(interaction_context.values()).count(
+                "cooperate"
             )
             coop_proportion = num_cooperating_neighbors / num_neighbors
 
@@ -713,9 +711,7 @@ class LRAQLearningStrategy(QLearningStrategy):
             total_neighbors = 1  # In proportional terms
         else:
             # Standard neighborhood mode
-            coop_neighbors = sum(
-                1 for move in neighbor_moves.values() if move == "cooperate"
-            )
+            coop_neighbors = list(neighbor_moves.values()).count("cooperate")
             total_neighbors = len(neighbor_moves) if neighbor_moves else 1
             coop_proportion = (
                 coop_neighbors / total_neighbors if total_neighbors > 0 else 0

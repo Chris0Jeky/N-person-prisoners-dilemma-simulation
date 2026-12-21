@@ -7,7 +7,6 @@ import networkx as nx
 import numpy as np
 
 from npdl.core.logging_utils import log_network_stats, log_round_stats
-from npdl.core.utils import get_pairwise_payoffs
 
 
 class Environment:
@@ -204,40 +203,34 @@ class Environment:
         payoffs = {}
 
         # Calculate global cooperation rate if needed
-        global_coop_rate = 0
         if include_global_bonus:
-            global_coop_rate = sum(
-                1 for move in moves.values() if move == "cooperate"
-            ) / len(moves)
+            global_coop_rate = list(moves.values()).count("cooperate") / len(moves)
             # Quadratic bonus - grows faster as cooperation increases
             global_bonus = global_coop_rate**2 * 2  # Max bonus of 2 when all cooperate
 
+        payoffs_c = self.payoff_matrix["C"]
+        payoffs_d = self.payoff_matrix["D"]
         for agent in self.agents:
             agent_id = agent.agent_id
-            agent_move = moves[agent_id]
-            neighbors = self.get_neighbors(agent_id)
+            neighbors = self.network[agent_id]
 
             # Skip if agent has no neighbors (isolated node)
             if not neighbors:
                 payoffs[agent_id] = 0
                 continue
 
-            # Count cooperating neighbors
-            neighbor_moves = {n_id: moves[n_id] for n_id in neighbors}
-            num_cooperating_neighbors = sum(
-                1 for move in neighbor_moves.values() if move == "cooperate"
+            num_cooperating_neighbors = [moves[n_id] for n_id in neighbors].count(
+                "cooperate"
             )
 
-            # Calculate base payoff based on move
-            if agent_move == "cooperate":
-                base_payoff = self.payoff_matrix["C"][num_cooperating_neighbors]
+            if moves[agent_id] == "cooperate":
+                payoff = payoffs_c[num_cooperating_neighbors]
                 # Add cooperation bonus only for cooperators if enabled
                 if include_global_bonus:
-                    payoffs[agent_id] = base_payoff + global_bonus
-                else:
-                    payoffs[agent_id] = base_payoff
+                    payoff = payoff + global_bonus
+                payoffs[agent_id] = payoff
             else:  # defect
-                payoffs[agent_id] = self.payoff_matrix["D"][num_cooperating_neighbors]
+                payoffs[agent_id] = payoffs_d[num_cooperating_neighbors]
 
         return payoffs
 
@@ -278,20 +271,16 @@ class Environment:
 
         # Update agent states
         for agent in self.agents:
-            # Update score
-            agent.score += payoffs[agent.agent_id]
+            agent_id = agent.agent_id
+            my_move = moves[agent_id]
+            my_payoff = payoffs[agent_id]
+            agent.score += my_payoff
 
-            # Get neighbor moves
-            neighbors = self.get_neighbors(agent.agent_id)
-            neighbor_moves = {n_id: moves[n_id] for n_id in neighbors if n_id in moves}
+            neighbor_moves = {n_id: moves[n_id] for n_id in self.network[agent_id]}
 
             # Update Q-values and memory
-            agent.update_q_value(
-                moves[agent.agent_id], payoffs[agent.agent_id], neighbor_moves
-            )
-            agent.update_memory(
-                moves[agent.agent_id], neighbor_moves, payoffs[agent.agent_id]
-            )
+            agent.update_q_value(my_move, my_payoff, neighbor_moves)
+            agent.update_memory(my_move, neighbor_moves, my_payoff)
 
         # Optionally update network structure
         if rewiring_prob > 0:
@@ -317,40 +306,22 @@ class Environment:
             )  # Reactive strategies will parse their specific memory format
             agent_moves_for_round[agent.agent_id] = move
 
-        # Step 2: Simulate Pairwise Games
-        pairwise_payoffs = {agent.agent_id: [] for agent in self.agents}
-        specific_opponent_moves_for_memory = {
-            agent.agent_id: {} for agent in self.agents
-        }
+        # Step 2: Play the pairwise games
+        #
+        # Every agent makes one move against everyone, so its games are fully
+        # described by its own move and the number of cooperating opponents.
+        # Counting them replaces an explicit loop over all N(N-1)/2 pairs.
+        for move in agent_moves_for_round.values():
+            if move not in ("cooperate", "defect"):
+                raise ValueError("Invalid moves")
 
-        opponent_coop_counts = {agent.agent_id: 0 for agent in self.agents}
-        opponent_total_counts = {agent.agent_id: 0 for agent in self.agents}
-
-        agent_ids_list = [a.agent_id for a in self.agents]
-        for i in range(len(agent_ids_list)):
-            for j in range(i + 1, len(agent_ids_list)):
-                agent_i_id = agent_ids_list[i]
-                agent_j_id = agent_ids_list[j]
-                move_i = agent_moves_for_round[agent_i_id]
-                move_j = agent_moves_for_round[agent_j_id]
-
-                payoff_i, payoff_j = get_pairwise_payoffs(
-                    move_i, move_j, self.R, self.S, self.T, self.P
-                )
-
-                pairwise_payoffs[agent_i_id].append(payoff_i)
-                pairwise_payoffs[agent_j_id].append(payoff_j)
-
-                # Store what move agent_i saw from agent_j, and vice-versa
-                specific_opponent_moves_for_memory[agent_i_id][agent_j_id] = move_j
-                specific_opponent_moves_for_memory[agent_j_id][agent_i_id] = move_i
-
-                opponent_total_counts[agent_i_id] += 1
-                opponent_total_counts[agent_j_id] += 1
-                if move_j == "cooperate":
-                    opponent_coop_counts[agent_i_id] += 1
-                if move_i == "cooperate":
-                    opponent_coop_counts[agent_j_id] += 1
+        num_opponents = len(self.agents) - 1
+        total_cooperators = list(agent_moves_for_round.values()).count("cooperate")
+        # Integer payoffs can be multiplied out. Float payoffs are summed game by
+        # game, in opponent order, so rounding matches the pair-by-pair loop.
+        exact_payoffs = all(
+            isinstance(v, int) for v in (self.R, self.S, self.T, self.P)
+        )
 
         # Step 3: Aggregate Results & Update Agents' Memory and Score
         round_total_payoffs = {}
@@ -358,12 +329,33 @@ class Environment:
 
         for agent in self.agents:
             agent_id = agent.agent_id
-            total_payoff_this_round = sum(pairwise_payoffs[agent_id])
-            num_games_played = len(pairwise_payoffs[agent_id])
+            my_move = agent_moves_for_round[agent_id]
+
+            # What this agent saw every opponent do, in agent order
+            opponent_moves = agent_moves_for_round.copy()
+            del opponent_moves[agent_id]
+
+            if my_move == "cooperate":
+                opponent_cooperators = total_cooperators - 1
+                vs_cooperator, vs_defector = self.R, self.S
+            else:
+                opponent_cooperators = total_cooperators
+                vs_cooperator, vs_defector = self.T, self.P
+
+            if exact_payoffs:
+                total_payoff_this_round = (
+                    opponent_cooperators * vs_cooperator
+                    + (num_opponents - opponent_cooperators) * vs_defector
+                )
+            else:
+                total_payoff_this_round = sum(
+                    [
+                        vs_cooperator if move == "cooperate" else vs_defector
+                        for move in opponent_moves.values()
+                    ]
+                )
             avg_payoff_this_round = (
-                total_payoff_this_round / num_games_played
-                if num_games_played > 0
-                else 0
+                total_payoff_this_round / num_opponents if num_opponents > 0 else 0
             )
 
             round_total_payoffs[agent_id] = total_payoff_this_round
@@ -373,21 +365,18 @@ class Environment:
 
             agent.score += total_payoff_this_round  # Update score with total from all pairwise games
 
-            opp_total = opponent_total_counts[agent_id]
             opp_coop_prop = (
-                opponent_coop_counts[agent_id] / opp_total if opp_total > 0 else 0.5
+                opponent_cooperators / num_opponents if num_opponents > 0 else 0.5
             )
 
             # This is the crucial memory structure for pairwise
             interaction_context_for_memory = {
                 "opponent_coop_proportion": opp_coop_prop,  # For RL agents
-                "specific_opponent_moves": specific_opponent_moves_for_memory[
-                    agent_id
-                ].copy(),  # For reactive
+                "specific_opponent_moves": opponent_moves,  # For reactive
             }
 
             agent.update_memory(
-                my_move=agent_moves_for_round[agent_id],
+                my_move=my_move,
                 neighbor_moves=interaction_context_for_memory,  # This dict is passed
                 reward=avg_payoff_this_round,  # RL agents learn from average reward
             )

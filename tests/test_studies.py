@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,9 +12,10 @@ import pytest
 from npdl.cli import main
 from npdl.experiments import verify_manifest
 from npdl.social.votes import Voter, expected_cooperation
-from npdl.studies import STUDIES, Study, run_study, study
-from npdl.studies.catalogue import _changing_threshold, stable_all_or_none
+from npdl.studies import STUDIES, Study, check_study, run_study, study
+from npdl.studies.changing_games import _changing_threshold
 from npdl.studies.core import mean_and_error
+from npdl.studies.group_size import stable_all_or_none
 
 
 @pytest.mark.parametrize("name", sorted(STUDIES))
@@ -80,6 +82,33 @@ def test_mean_and_error_is_a_t_interval():
     assert out["mean"] == 2 and out["ci95"] == pytest.approx(2.4841, abs=1e-3)
 
 
+PUBLISHED = Path(__file__).resolve().parents[1] / "docs" / "studies"
+
+
+@pytest.mark.parametrize("name", ["collective-risk", "exit-and-punishment"])
+def test_published_tables_reproduce(name):
+    """The two quickest in full; ``run.py study check all`` does the rest."""
+    assert check_study(PUBLISHED / name) == []
+
+
+def test_check_reports_what_differs(tmp_path):
+    folder = run_study("networks", str(tmp_path), quick=True)
+    assert check_study(folder) == []
+    table = pd.read_csv(folder / "results.csv")
+    column = table.select_dtypes("number").columns[-1]
+    table.loc[0, column] += 0.25
+    table.to_csv(folder / "results.csv", index=False)
+    (problem,) = check_study(folder)
+    assert problem.startswith(f"{column}: 1 of") and problem.endswith("0.25")
+    table.iloc[1:].to_csv(folder / "results.csv", index=False)
+    assert "another shape" in check_study(folder)[0]
+
+
+def test_every_study_is_published():
+    published = {p.name for p in PUBLISHED.iterdir() if p.is_dir()}
+    assert published == set(STUDIES)
+
+
 def _cli(monkeypatch, *args):
     monkeypatch.setattr(sys, "argv", ["run.py", *args])
     return main()
@@ -95,6 +124,13 @@ def test_command_line(monkeypatch, tmp_path, capsys):
     assert _cli(monkeypatch, *run, "--set", "graphs") == 2
     assert _cli(monkeypatch, *run, "--set", "wrong=1") == 2
     assert _cli(monkeypatch, "study", "run", "nothing", "--out", out) == 2
+    two = ("networks", "collective-risk", "--quick", "--jobs", "2")
+    assert _cli(monkeypatch, "study", "run", *two, "--out", str(tmp_path / "x")) == 0
+    assert capsys.readouterr().out.count("Saved in") == 2
+    assert _cli(monkeypatch, "study", "run", *two, "--out", out, "--set", "a=1") == 2
+    assert _cli(monkeypatch, "study", "check", "exit-and-punishment") == 0
+    assert "same" in capsys.readouterr().out
+    assert _cli(monkeypatch, "study", "check", "networks", "--saved", out) == 2
 
 
 def test_vote_dial_plots_more_than_six_vote_sizes(tmp_path):

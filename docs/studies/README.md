@@ -174,6 +174,16 @@ that, so the difference points at what people bring with them, which is not mode
 
 ## Add a study
 
-A study is one `Study(...)` entry in `npdl/studies/catalogue.py`: parameters, a
-function that returns a table, one that draws it, and one that states findings
-from the table. Registering it adds it to the command line and the test suite.
+A study is one module in `npdl/studies/` that ends in a `Study(...)` entry:
+parameters, a function that returns a table, one that draws it, and one that states
+findings from the table. Import the module in `npdl/studies/__init__.py` to add it to
+the command line and the test suite, and publish its folder here.
+
+## Check the published numbers
+
+```
+python run.py study check vote-dial          # or several names, or all
+```
+
+This computes the study again with the parameters saved in its folder and compares
+every number in the table. Run it after changing anything in `npdl/social/`.

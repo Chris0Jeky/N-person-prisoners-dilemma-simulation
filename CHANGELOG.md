@@ -31,6 +31,10 @@
   makes most groups repeats (`dial-evolution`: about 40 minutes before, 5 now, on four
   cores). `simulate_votes` runs compiled when Numba is installed and falls back to the
   array version, which the tests compare with it.
+- `python run.py study check NAME...` computes published studies again and compares
+  every number with the saved table. `study run` accepts several names and starts its
+  worker processes only once.
+- Every study has its own module; `npdl.studies.catalogue` is gone.
 - New package `npdl.social`: a catalogue of multiplayer dilemmas with their
   equilibria, exact solutions of repeated n-player games between memory-one
   strategies (stochastic games included), evolution in finite populations, and

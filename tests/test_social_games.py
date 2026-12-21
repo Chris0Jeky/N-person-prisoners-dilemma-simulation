@@ -86,3 +86,19 @@ def test_catalogue_and_validation():
         Game("bad", (1, 2), (1, 2, 3))
     with pytest.raises(ValueError, match="threshold"):
         collective_risk(4, 5, 0.5)
+
+
+def test_equilibria_next_to_the_ends_are_found():
+    low = custom_game([-0.00025, 0.99975], [0, 0]).equilibria()
+    assert [p.cooperation for p in low] == pytest.approx([0, 0.00025, 1])
+    assert [p.stable for p in low] == [True, False, True]
+    high = custom_game([0.99975, -0.00025], [0, 0]).equilibria()
+    assert [p.cooperation for p in high] == pytest.approx([0, 0.99975, 1])
+    assert [p.stable for p in high] == [False, True, False]
+
+
+def test_a_neutral_end_adds_no_equilibrium():
+    # 0.1 + 0.2 - 0.3 leaves 5.6e-17 where the advantage is really zero
+    points = custom_game([0.1 + 0.2, 0.0], [0.3, 1.0]).equilibria()
+    assert [p.cooperation for p in points] == [0, 1]
+    assert [p.stable for p in points] == [True, False]

@@ -22,6 +22,11 @@
   simulated for Q-learners. `npdl.social.networks` adds exact cooperation
   thresholds for any network and fast group games on networks and hypergraphs.
   `npdl.social.policies` lets any external agent play.
+- Fixed in `npdl.social`, before its first release: agents limited to a few rounds of
+  memory saw too little history in the first rounds; games that play can never reach
+  or can never leave again gave wrong long-run averages; rest points next to 0 or 1
+  were missed; `random_groups` failed for some seeds; and `vote-dial` could not draw
+  more than six vote sizes. No published study result was affected.
 - New scenario options, off by default. `"payoff_normalization": "neighborhood"`
   pays by the cooperating share of an agent's own neighbours, so networks of
   different density can be compared (#68). `"keep_connected": true` stops rewiring

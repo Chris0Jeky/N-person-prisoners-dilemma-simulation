@@ -120,16 +120,20 @@ class Game:
         """
         grid = np.linspace(0, 1, resolution)
         values = np.array([self.advantage(x) for x in grid])
-        points = [Equilibrium(0.0, bool(values[1] < 0))]
-        for i in range(1, resolution - 2):
-            if values[i] == 0:
+        # Rounding can leave a tiny value where the advantage is exactly zero
+        for end in (0, -1):
+            if abs(values[end]) < 1e-12 * np.abs(values).max():
+                values[end] = 0.0
+        points = [Equilibrium(0.0, bool((values[0] or values[1]) < 0))]
+        for i in range(resolution - 1):
+            if i and values[i] == 0:
                 points.append(
                     Equilibrium(float(grid[i]), bool(values[i - 1] > 0 > values[i + 1]))
                 )
             elif values[i] * values[i + 1] < 0:
                 root = brentq(self.advantage, grid[i], grid[i + 1])
                 points.append(Equilibrium(float(root), bool(values[i] > 0)))
-        points.append(Equilibrium(1.0, bool(values[-2] > 0)))
+        points.append(Equilibrium(1.0, bool((values[-1] or values[-2]) > 0)))
         return points
 
 

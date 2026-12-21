@@ -95,3 +95,10 @@ def test_command_line(monkeypatch, tmp_path, capsys):
     assert _cli(monkeypatch, *run, "--set", "graphs") == 2
     assert _cli(monkeypatch, *run, "--set", "wrong=1") == 2
     assert _cli(monkeypatch, "study", "run", "nothing", "--out", out) == 2
+
+
+def test_vote_dial_plots_more_than_six_vote_sizes(tmp_path):
+    folder = run_study("vote-dial", str(tmp_path), quick=True, overrides={"agents": 25})
+    assert (folder / "figure.png").exists() and verify_manifest(str(folder)) == []
+    with pytest.raises(ValueError, match="at least 3"):
+        run_study("vote-dial", str(tmp_path), quick=True, overrides={"agents": 2})

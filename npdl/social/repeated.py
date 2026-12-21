@@ -17,6 +17,7 @@ from math import comb
 from typing import List, NamedTuple, Optional, Sequence, Union
 
 import numpy as np
+from scipy.sparse.csgraph import connected_components
 
 from npdl.social.games import Game
 
@@ -185,7 +186,32 @@ def _occupancy(transition, start, discount):
     if discount is not None:
         lhs = np.swapaxes(eye - discount * transition, -1, -2)
         return np.linalg.solve(lhs, (1 - discount) * start[..., None])[..., 0]
-    # Stationary distribution: replace one balance equation by normalisation
+    # With errors every strategy leaves the same moves possible, so the chains of a
+    # stack share their classes. Several games can split them into more than one.
+    possible = (transition.reshape(-1, size, size) > 0).any(0)
+    count, label = connected_components(possible, connection="strong")
+    if count == 1:
+        return _stationary(transition)
+    leaves = possible & (label[:, None] != label[None, :])
+    closed = [c for c in range(count) if not leaves[label == c].any()]
+    passing = np.flatnonzero(~np.isin(label, closed))
+    # Expected visits to the states that play leaves for good
+    inner = transition[..., passing[:, None], passing]
+    lhs = np.swapaxes(np.eye(len(passing)) - inner, -1, -2)
+    visits = np.linalg.solve(lhs, start[..., passing][..., None])
+    time = np.zeros(transition.shape[:-1])
+    for c in closed:
+        here = np.flatnonzero(label == c)
+        enter = (transition[..., passing[:, None], here] * visits).sum((-1, -2))
+        chance = start[..., here].sum(-1) + enter
+        inside = _stationary(transition[..., here[:, None], here])
+        time[..., here] = chance[..., None] * inside
+    return time
+
+
+def _stationary(transition):
+    """Stationary distribution: replace one balance equation by normalisation."""
+    eye = np.eye(transition.shape[-1])
     lhs = np.swapaxes(eye - transition, -1, -2).copy()
     lhs[..., -1, :] = 1.0
     rhs = np.zeros(transition.shape[:-1] + (1,))

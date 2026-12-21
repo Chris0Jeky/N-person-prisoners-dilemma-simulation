@@ -207,7 +207,9 @@ def random_groups(players: int, size: int, each: int, seed: int = 0) -> GroupStr
             return GroupStructure(players, slots.tolist())
         for g in bad:
             row = slots[g].tolist()
-            place = next(i for i, p in enumerate(row) if p in row[:i])
+            place = next((i for i, p in enumerate(row) if p in row[:i]), None)
+            if place is None:  # an earlier swap in this pass already repaired it
+                continue
             h, k = rng.integers(len(slots)), rng.integers(size)
             slots[g, place], slots[h, k] = slots[h, k], slots[g, place]
     raise RuntimeError("could not build simple groups; try fewer memberships")

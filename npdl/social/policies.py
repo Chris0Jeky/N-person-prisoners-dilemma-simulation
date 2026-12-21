@@ -168,7 +168,8 @@ def play(
     record = Transcript(vote_size)
 
     def recent(history):
-        return tuple(history if memory is None else history[len(history) - memory :])
+        start = 0 if memory is None else max(len(history) - memory, 0)
+        return tuple(history[start:])
 
     for t in range(rounds):
         votes: List[Tuple[str, ...]] = []

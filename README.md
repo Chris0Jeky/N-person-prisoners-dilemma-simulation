@@ -22,11 +22,11 @@ this and more studies with their data.
 ## Quick start
 
 ```bash
-python -m pip install .            # add ".[fast]" to compile network simulations
+python -m pip install .            # add ".[fast]" to compile the simulations
 
 python run.py study list                      # the questions you can ask
 python run.py study run vote-dial --quick     # an answer in seconds
-python run.py study run all --jobs 4          # all of them; some take minutes
+python run.py study run all --jobs 4          # all of them, about an hour
 
 python run.py simulate --num_runs 5 --jobs 4  # agent-by-agent scenarios
 python run.py visualize                       # dashboard at http://127.0.0.1:8050/
@@ -52,6 +52,7 @@ expected_cooperation(group, vote_size=12)[0]  # 0.29: one vote for everyone
 | What kind of dilemma is this, and where does it settle? | `npdl.social.games` |
 | Which strategies survive when groups play repeatedly? | `npdl.social.evolution`, `npdl.social.repeated` |
 | What if several co-players share a vote? | `npdl.social.votes` |
+| What evolves in a large, varied population? | `npdl.social.populations` |
 | When do learners settle on cooperation by themselves? | `npdl.social.learning` |
 | Can reputation keep a group cooperating? | `npdl.social.reputation` |
 | Can private favours hold up a group vote? | `npdl.social.linked` |

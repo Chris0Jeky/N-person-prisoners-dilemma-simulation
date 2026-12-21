@@ -101,6 +101,34 @@ def make_layout(
     return Layout(peers, block, np.arange(0, agents - 1, vote_size), back)
 
 
+#: Perfect difference sets: every pair of agents shares exactly one block
+_LINES = {7: (0, 1, 3), 13: (0, 1, 3, 9), 21: (0, 1, 4, 14, 16)}
+
+
+def make_mutual_layout(agents: int) -> Layout:
+    """Blocks in which people who share my vote also share theirs.
+
+    Agents are the points of a finite projective plane and blocks its lines, so
+    any two agents meet in exactly one block. Each block is then a separate
+    repeated game between ``vote_size + 1`` players with one move each, which is
+    what :mod:`npdl.social.repeated` solves. Such planes exist for 7 agents
+    (two co-players per vote), 13 (three) and 21 (four).
+    """
+    if agents not in _LINES:
+        raise ValueError(f"mutual blocks need {sorted(_LINES)} agents, got {agents}")
+    base = _LINES[agents]
+    size = len(base) - 1
+    peers = np.empty((agents, agents - 1), dtype=int)
+    for i in range(agents):
+        lines = [[(i - own + b) % agents for b in base] for own in base]
+        peers[i] = [j for line in lines for j in line if j != i]
+    block = np.broadcast_to(np.arange(agents - 1) // size, peers.shape)
+    holds = np.zeros((agents, agents), dtype=int)
+    holds[np.arange(agents)[:, None], peers] = block
+    back = holds[peers, np.arange(agents)[:, None]]
+    return Layout(peers, block, np.arange(0, agents - 1, size), back)
+
+
 def _linear_rule(voter: Voter) -> Tuple[float, float]:
     """Expected vote as ``gain * observed share + constant``."""
     coin = voter.explore / 2

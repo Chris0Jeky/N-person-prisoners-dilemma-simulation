@@ -57,7 +57,10 @@
   and extends the search to seven. The `group-reputation` study uses it.
 - `npdl.social.linked` puts private favours beside a group vote, with a dial for how much
   of the stakes can be aimed at one person. The `aimed-help` study uses it.
-- `run.py study list` and `run.py study run NAME` run seven named studies built on
+- `npdl.social.populations` evolves memory-one strategies in large populations with
+  standing variety, for groups of any size, and `votes.make_mutual_layout` builds closed
+  voting circles. The `dial-evolution` study uses both.
+- `run.py study list` and `run.py study run NAME` run named studies built on
   `npdl.social`. Their tables, figures and findings are in `docs/studies/`.
 - The README leads with the research question, cites the published paper and no
   longer claims that `simulate` runs `true_pairwise_scenarios.json`.

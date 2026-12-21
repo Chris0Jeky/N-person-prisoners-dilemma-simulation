@@ -256,6 +256,7 @@ def setup_experiment(
             T=payoff_params.get("T", 5),
             P=payoff_params.get("P", 1),
             pairwise_credit=scenario.get("pairwise_credit", "own"),
+            neighborhood_update=scenario.get("neighborhood_update", "after_memory"),
             payoffs_for_degree=(
                 payoffs_for_degree if normalization == "neighborhood" else None
             ),

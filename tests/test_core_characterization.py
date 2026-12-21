@@ -61,15 +61,19 @@ def test_adapter_reciprocal_moves(strategy, opponent_moves, expected):
     assert adapter.choose_action_for_opponent("unseen", 2) == opening
 
 
-@pytest.mark.parametrize("draw,expected", [(0.05, "cooperate"), (0.1, "defect")])
-def test_adapter_generosity_uses_fixed_ten_percent(monkeypatch, draw, expected):
+@pytest.mark.parametrize(
+    "generosity,draw,expected",
+    [(0.3, 0.29, "cooperate"), (0.3, 0.3, "defect"), (None, 0.06, "defect")],
+)
+def test_adapter_uses_the_agents_own_generosity(
+    monkeypatch, generosity, draw, expected
+):
+    chosen = {} if generosity is None else {"generosity": generosity}
     adapter = TruePairwiseAgentAdapter(
-        Agent(10, strategy="generous_tit_for_tat", generosity=1.0)
+        Agent(10, strategy="generous_tit_for_tat", **chosen)
     )
     adapter.update_memory("other", "cooperate", "defect", 0)
     monkeypatch.setattr(np.random, "random", lambda: draw)
-    # characterises current behaviour; see report
-    # The adapter ignores the base agent's generosity and uses a strict < 0.1.
     assert adapter.choose_action_for_opponent("other", 1) == expected
 
 
@@ -226,13 +230,11 @@ def test_n_person_scaled_update_known_answer(scaled, expected):
     assert strategy.group_baseline == pytest.approx(0.03)
 
 
-def test_n_person_update_without_selected_state_keeps_scaled_rate():
+def test_n_person_update_without_selected_state_leaves_the_rate_alone():
     strategy = NPersonQLearning(N=4, learning_rate=0.4)
     agent = Agent(0, strategy="always_cooperate")
     strategy.update(agent, "cooperate", 3, {})
-    # characterises current behaviour; see report
-    # Returning before a selected state exists skips restoration of the rate.
-    assert strategy.learning_rate == 0.2
+    assert strategy.learning_rate == 0.4
     assert strategy.group_baseline == pytest.approx(0.03)
     assert agent.q_values == {}
 
@@ -401,31 +403,42 @@ def test_odd_regular_network_reduces_degree_by_one():
     assert nx.is_connected(env.graph)
 
 
-def test_two_agent_small_world_with_k_one_has_no_edges():
+def test_two_agent_small_world_is_a_connected_pair():
     agents = [Agent(i, strategy="always_cooperate") for i in [10, 20]]
     env = Environment(
         agents, create_payoff_matrix(2), "small_world", {"k": 1, "beta": 0}
     )
-    # characterises current behaviour; see report
-    # k=1 reaches Watts-Strogatz, which constructs no ring edges for this case.
-    assert env.network == {10: [], 20: []}
-    assert env.run_round() == ({10: "cooperate", 20: "cooperate"}, {10: 0, 20: 0})
+    assert env.network == {10: [20], 20: [10]}
 
 
-def test_neighborhood_q_update_bootstraps_before_current_memory_is_appended():
+def test_small_world_refuses_a_k_that_leaves_everyone_alone():
+    agents = [Agent(i, strategy="always_cooperate") for i in range(3)]
+    with pytest.raises(ValueError, match="k >= 2"):
+        Environment(agents, create_payoff_matrix(3), "small_world", {"k": 1})
+
+
+@pytest.mark.parametrize(
+    "order,learned",
+    [
+        # 4 + 0.5 * (0 + 0.5 * V - 4) with V = 0 in the new situation, or V = 4
+        # when the learner still looks at the situation it came from
+        ({}, 2),
+        ({"neighborhood_update": "before_memory"}, 3),
+    ],
+)
+def test_neighborhood_learner_looks_ahead_from_the_round_just_played(order, learned):
     learner = Agent(
         10, strategy="q_learning", learning_rate=0.5, discount_factor=0.5, epsilon=0
     )
     learner.q_values = {"initial": {"cooperate": 4, "defect": 2}}
     defector = Agent(20, strategy="always_defect")
-    env = Environment([learner, defector], create_payoff_matrix(2))
+    env = Environment([learner, defector], create_payoff_matrix(2), **order)
     assert env.run_round(use_global_bonus=False) == (
         {10: "cooperate", 20: "defect"},
         {10: 0, 20: 5},
     )
-    # characterises current behaviour; see report
-    # The bootstrap uses initial Q=4, not a fresh state from this round's D.
-    assert learner.q_values == {"initial": {"cooperate": 3, "defect": 2}}
+    assert learner.q_values["initial"] == {"cooperate": learned, "defect": 2}
+    assert ((0.2,) in learner.q_values) == (not order)
     assert learner.strategy._get_current_state(learner) == (0.2,)
     assert learner.score == 0
     assert defector.score == 5
@@ -445,3 +458,9 @@ def test_rewiring_two_agent_edge_cannot_find_new_neighbor(probability):
     assert env.update_network(rewiring_prob=probability) == 0
     assert set(env.graph.edges()) == {(10, 20)}
     assert env.network == {10: [20], 20: [10]}
+
+
+def test_unknown_neighborhood_update_is_rejected():
+    agents = [Agent(i, strategy="always_cooperate") for i in range(3)]
+    with pytest.raises(ValueError, match="neighborhood_update"):
+        Environment(agents, create_payoff_matrix(3), neighborhood_update="never")

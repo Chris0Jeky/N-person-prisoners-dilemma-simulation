@@ -18,6 +18,7 @@ and because a published or closed-form result exists to check it against.
 | `repeated` | What do memory-one players earn when they meet again and again? | `npdl.core` runs; full state-space solution; the payoff relation of zero-determinant strategies in [Hilbe et al. 2015][h15] |
 | `evolution` | Which strategies does selection favour? | Moran closed form; dominance of All-or-None in [Pinheiro et al. 2014][p14]; cooperation in the four-player stochastic game of [Hilbe et al. 2018][h18] |
 | `institutions` | Do exit and punishment rescue cooperation? | The published distributions of [Hauert et al. 2007][h07]: 72% punishers, 14% cooperators, 9% loners, 5% defectors |
+| `learning` | When do independent learners settle on cooperation? | The two-player boundary of [the 2026 stability analysis][q26]; the Bellman equation, played out move by move |
 | `votes` | How much does cooperation depend on how finely an agent can aim its vote? | The paper's plotted averages; the Markov solution in `repeated`; its own simulation |
 | `networks` | Which networks favour cooperation, and what happens in group games on them? | Exact values in [Allen et al. 2017][a17]; the closed form for regular graphs; simulated fixation |
 | `policies` | How does any other decision maker, such as a language model, play this game? | Move for move against `votes` |
@@ -133,6 +134,9 @@ Read for this work in December 2026.
 - [Allen et al. 2017][a17], Evolutionary dynamics on any population structure
 - [Hilbe, Šimsa, Chatterjee & Nowak 2018][h18], Cooperation in stochastic games
 
+- [Equilibrium stability as a driver of cooperation among Q-learners][q26], 2026
+
+[q26]: https://arxiv.org/abs/2607.13607
 [h07]: https://personal.math.ubc.ca/~hauert/publications/reprints/hauert_science07.pdf
 [sp11]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3127907
 [p14]: https://pmc.ncbi.nlm.nih.gov/articles/PMC4230726

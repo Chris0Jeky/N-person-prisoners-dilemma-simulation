@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "learning-groups"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "70e5fd395cd82163216bb793f8acf85c05cc8c81c2769757c2ed0a5f9f48cb0a",
+  "experiment": "learning-groups",
+  "seed": 1
+}

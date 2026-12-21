@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "figure.png",
+      "sha256": "c49979e1c899eb7f1a52cd99078d58185396048c515e3d23203acebe4c3f5dfe",
+      "size_bytes": 231998
+    },
+    {
+      "path": "resolved_config.json",
+      "sha256": "bba246d576fe52ab35231ca18605a03e378969c2a68ca0d2e398129ffa23bb0d",
+      "size_bytes": 511
+    },
+    {
+      "path": "results.csv",
+      "sha256": "b06e24fb2263aad5759c8d44d0b5602fd4a8c56864d168f5c4d69463b7806912",
+      "size_bytes": 32270
+    },
+    {
+      "path": "run_info.json",
+      "sha256": "f955e42e9b56277295dfcbee622d3c103b03e61f3135c5280e6d620c8c8ab25e",
+      "size_bytes": 257
+    },
+    {
+      "path": "summary.md",
+      "sha256": "475b65a802f42127f8daa79770ad2ee21799c9857df4ef1493df98ee76892af9",
+      "size_bytes": 2210
+    }
+  ],
+  "config_hash": "70e5fd395cd82163216bb793f8acf85c05cc8c81c2769757c2ed0a5f9f48cb0a",
+  "experiment": "learning-groups",
+  "seed": 1
+}

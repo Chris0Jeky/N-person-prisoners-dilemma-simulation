@@ -1,13 +1,12 @@
 # environment.py
 import logging
 import random
-from typing import Any, Dict, Hashable, List, Optional, Set, Tuple, Union
+from typing import Dict, List
 
 import networkx as nx
-import numpy as np
 
-from npdl.core.agents import LEARNING_STRATEGIES
 from npdl.core.logging_utils import log_network_stats, log_round_stats
+from npdl.core.registry import is_learner
 
 
 class Environment:
@@ -434,8 +433,7 @@ class Environment:
         # This step uses the memory *just updated* in Step 3.
         # The strategy's `update` method will call `_get_current_state` which reads this new memory.
         for agent in self.agents:
-            if agent.strategy_type in LEARNING_STRATEGIES:
-
+            if is_learner(agent.strategy_type):
                 # The `next_state_actions` argument to update_q_value is the context
                 # of the *current* round's outcomes that the *strategy's update method* receives.
                 # QLearningStrategy.update itself calls _get_current_state for the next_state.

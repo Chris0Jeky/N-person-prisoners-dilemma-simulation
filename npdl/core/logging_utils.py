@@ -4,6 +4,8 @@ import os
 
 import networkx as nx
 
+from npdl.core.registry import is_learner
+
 
 def setup_logging(log_file="experiment.log", level=logging.INFO, console=True):
     """Set up logging configuration.
@@ -134,19 +136,7 @@ def log_round_stats(
     msg = f"Round {round_num + 1}: Cooperation Rate: {coop_rate:.2f}, Avg Score: {avg_score:.2f}"
 
     # Add Q-value information if any agents use Q-learning
-    q_learning_agents = [
-        a
-        for a in agents
-        if a.strategy_type
-        in (
-            "q_learning",
-            "q_learning_adaptive",
-            "lra_q",
-            "hysteretic_q",
-            "wolf_phc",
-            "ucb1_q",
-        )
-    ]
+    q_learning_agents = [a for a in agents if is_learner(a.strategy_type)]
     if q_learning_agents:
         # Calculate average Q-values across all states
         avg_q_coop = 0
@@ -251,19 +241,7 @@ def log_experiment_summary(
         logger.info(f"  {strategy}: {avg_score:.2f}")
 
     # Q-learning specific information
-    q_learning_agents = [
-        a
-        for a in agents
-        if a.strategy_type
-        in (
-            "q_learning",
-            "q_learning_adaptive",
-            "lra_q",
-            "hysteretic_q",
-            "wolf_phc",
-            "ucb1_q",
-        )
-    ]
+    q_learning_agents = [a for a in agents if is_learner(a.strategy_type)]
     if q_learning_agents:
         # Calculate average Q-values across all states
         avg_q_coop = 0

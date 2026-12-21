@@ -12,12 +12,14 @@ from . import modular_agents, modular_strategies, tournament_agents
 # Make key components available at package level
 from .agents import Agent, Strategy, create_strategy
 from .environment import Environment
+from .registry import STRATEGIES, register_strategy
 
-# N-person RL strategies available separately to avoid circular imports
 __all__ = [
     "Agent",
     "Strategy",
+    "STRATEGIES",
     "create_strategy",
+    "register_strategy",
     "Environment",
     "tournament_agents",
     "modular_agents",

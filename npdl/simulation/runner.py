@@ -25,6 +25,7 @@ from npdl.core.logging_utils import (
     log_experiment_summary,
     setup_logging,
 )
+from npdl.core.registry import find_strategy, is_learner
 from npdl.core.utils import create_payoff_matrix
 from npdl.experiments import ValidationError, validate_scenario_file
 from npdl.simulation.output_paths import (
@@ -66,6 +67,29 @@ def load_scenarios(file_path: str) -> List[Dict[str, Any]]:
     return scenarios
 
 
+def _agent_settings(scenario: Dict[str, Any], strategy: str) -> Dict[str, Any]:
+    """Collect what a scenario says about agents with this strategy.
+
+    Settings at the top level hold for every strategy that takes them. Those under
+    ``agent_params[strategy]`` hold for one strategy and win.
+    """
+    entry = find_strategy(strategy)
+    settings = {
+        "strategy": strategy,
+        "memory_length": scenario.get("memory_length", 10),
+        "q_init_type": scenario.get("q_init_type", "zero"),
+        "max_possible_payoff": scenario.get(
+            "max_possible_payoff", scenario.get("payoff_params", {}).get("T", 5.0)
+        ),
+        **{name: scenario[name] for name in entry.settings if name in scenario},
+    }
+    own = scenario.get("agent_params", {}).get(strategy, {})
+    unknown = set(own) - set(settings) - set(entry.settings)
+    if unknown:
+        raise ValueError(f"agent_params: {strategy} has no setting {sorted(unknown)}")
+    return {**settings, **own}
+
+
 def setup_experiment(
     scenario: Dict[str, Any], logger: logging.Logger
 ) -> Tuple[Environment, Dict[str, float]]:
@@ -91,74 +115,9 @@ def setup_experiment(
         )
 
     for strategy, count in scenario["agent_strategies"].items():
+        agent_settings = _agent_settings(scenario, strategy)
         for _ in range(count):
-            agent_params = {
-                "agent_id": agent_id_counter,
-                "strategy": strategy,
-                "memory_length": scenario.get("memory_length", 10),
-                "q_init_type": scenario.get("q_init_type", "zero"),
-                "max_possible_payoff": scenario.get("payoff_params", {}).get(
-                    "T", 5.0
-                ),  # Pass T for optimistic init
-            }
-
-            # Add strategy-specific parameters
-            agent_params.update(
-                scenario.get("agent_params", {}).get(strategy, {})
-            )  # Simplified generic param passing
-
-            # Override specific params if needed (example for Q-learning base params)
-            if strategy in [
-                "q_learning",
-                "q_learning_adaptive",
-                "lra_q",
-                "hysteretic_q",
-                "wolf_phc",
-                "ucb1_q",
-            ]:
-                agent_params.update(
-                    {
-                        "learning_rate": scenario.get("learning_rate", 0.1),
-                        "discount_factor": scenario.get("discount_factor", 0.9),
-                        "epsilon": scenario.get(
-                            "epsilon", 0.1
-                        ),  # Note: UCB1 ignores this internally
-                        "state_type": scenario.get(
-                            "state_type", "proportion_discretized"
-                        ),
-                    }
-                )
-                # Further specific params (beta, rates, constant etc.)
-                if strategy == "lra_q":
-                    agent_params.update(
-                        {
-                            "increase_rate": scenario.get("increase_rate", 0.1),
-                            "decrease_rate": scenario.get("decrease_rate", 0.05),
-                        }
-                    )
-                if strategy == "hysteretic_q":
-                    agent_params["beta"] = scenario.get("beta", 0.01)
-                if strategy == "wolf_phc":
-                    agent_params.update(
-                        {
-                            "alpha_win": scenario.get("alpha_win", 0.05),
-                            "alpha_lose": scenario.get("alpha_lose", 0.2),
-                            "alpha_avg": scenario.get("alpha_avg", 0.01),
-                        }
-                    )
-                if strategy == "ucb1_q":
-                    agent_params["exploration_constant"] = scenario.get(
-                        "exploration_constant", 2.0
-                    )
-
-            elif strategy == "generous_tit_for_tat":
-                agent_params["generosity"] = scenario.get("generosity", 0.05)
-            elif strategy == "pavlov" or strategy == "suspicious_tit_for_tat":
-                agent_params["initial_move"] = scenario.get("initial_move", "cooperate")
-            elif strategy == "randomprob":
-                agent_params["prob_coop"] = scenario.get("prob_coop", 0.5)
-
-            agents.append(Agent(**agent_params))
+            agents.append(Agent(agent_id_counter, **agent_settings))
             agent_id_counter += 1
 
     # Create payoff matrix
@@ -306,14 +265,7 @@ def save_results(
     for agent in agents:
         q_values_summary = None
         full_q_values_str = None  # Initialize
-        if agent.strategy_type in (
-            "q_learning",
-            "q_learning_adaptive",
-            "lra_q",
-            "hysteretic_q",
-            "wolf_phc",
-            "ucb1_q",
-        ):
+        if is_learner(agent.strategy_type):
             try:
                 full_q_values_str = str(agent.q_values)  # Save full table first
                 avg_coop_q = 0.0

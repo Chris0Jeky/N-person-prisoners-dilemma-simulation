@@ -12,15 +12,12 @@ Key improvements over standard RL:
 """
 
 import math
-import random
 from collections import deque
-from typing import Any, Dict, Hashable, List, Optional
+from typing import Dict, Hashable, Optional
 
-from .agents import (
+from .learners import (
     HystereticQLearningStrategy,
-    LRAQLearningStrategy,
     QLearningStrategy,
-    UCB1QLearningStrategy,
     WolfPHCStrategy,
 )
 
@@ -482,19 +479,3 @@ class NPersonWolfPHC(WolfPHCStrategy, NPersonStateMixin):
         # Hill-climb the explicit policy (choose_move samples from it).
         best_action = self._greedy_action(q_coop, q_def)
         self._hill_climb_policy(state_executed, best_action, current_alpha)
-
-
-# Factory function extension
-def create_n_person_strategy(strategy_type: str, N: int, **kwargs):
-    """Create N-person aware RL strategies."""
-    strategies = {
-        "n_person_q_learning": NPersonQLearning,
-        "n_person_hysteretic_q": NPersonHystereticQ,
-        "n_person_wolf_phc": NPersonWolfPHC,
-    }
-
-    if strategy_type not in strategies:
-        raise ValueError(f"Unknown N-person strategy type: {strategy_type}")
-
-    strategy_class = strategies[strategy_type]
-    return strategy_class(N=N, **kwargs)

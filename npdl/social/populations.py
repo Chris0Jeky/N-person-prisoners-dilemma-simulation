@@ -37,52 +37,57 @@ class PopulationResult(NamedTuple):
     strategy: np.ndarray
 
 
+#: Groups whose outcome is remembered. A power of two.
+_REMEMBERED = 1 << 16
+
+
 @njit(cache=True)
-def _stationary(chain):
+def _stationary(chain, share):
     """Stationary distribution by state reduction, stable for tiny error rates."""
-    size = chain.shape[0]
+    size = len(share)
     for last in range(size - 1, 0, -1):
         leaving = 0.0
         for j in range(last):
             leaving += chain[last, j]
         for i in range(last):
-            chain[i, last] /= leaving
-        for i in range(last):
+            enter = chain[i, last] / leaving
+            chain[i, last] = enter
             for j in range(last):
-                chain[i, j] += chain[i, last] * chain[last, j]
-    share = np.zeros(size)
+                chain[i, j] += enter * chain[last, j]
     share[0] = 1.0
     total = 1.0
     for j in range(1, size):
+        share[j] = 0.0
         for i in range(j):
             share[j] += share[i] * chain[i, j]
         total += share[j]
-    return share / total
+    for j in range(size):
+        share[j] /= total
 
 
 @njit(cache=True)
-def _group_play(strategies, pay, earned, helped):
-    """Long-run payoff and cooperation of each member of one group."""
+def _group_play(strategies, pay, earned, helped, chain, share):
+    """Long-run payoff and cooperation of each member of one group.
+
+    ``chain`` and ``share`` are work space for the ``2 ** n`` joint moves.
+    """
     n = strategies.shape[0]
     states = 1 << n
-    chain = np.empty((states, states))
-    chance = np.empty(n)
     for s in range(states):
         total = 0
         for i in range(n):
             total += (s >> i) & 1
-        for i in range(n):
-            own = (s >> i) & 1
-            chance[i] = strategies[i, own * n + total - own]
         # Joint distribution of n independent moves, built one player at a time
         chain[s, 0] = 1.0
         filled = 1
         for i in range(n):
+            own = (s >> i) & 1
+            chance = strategies[i, own * n + total - own]
             for m in range(filled):
-                chain[s, m + filled] = chain[s, m] * chance[i]
-                chain[s, m] *= 1 - chance[i]
+                chain[s, m + filled] = chain[s, m] * chance
+                chain[s, m] *= 1 - chance
             filled *= 2
-    share = _stationary(chain)
+    _stationary(chain, share)
     for i in range(n):
         earned[i] = 0.0
         helped[i] = 0.0
@@ -105,12 +110,21 @@ def _evolve(population, pay, beta, mutation, error, corner, generations, window,
     payoff = np.zeros(windows)
     mean = np.zeros(genes)
     fitness = np.zeros(size)
-    earned = np.zeros(n)
-    helped = np.zeros(n)
     group = np.zeros((n, genes))
     order = np.arange(size)
-    role = np.zeros(size, dtype=np.int64)
     following = population.copy()
+    # Every strategy gets a number when it appears, and copies keep it. Copying
+    # makes most groups repeats of earlier ones, so outcomes are remembered by the
+    # sorted numbers of the members. A new group replaces the one in its place.
+    number = np.arange(size)
+    next_number = np.arange(size)
+    unused = size
+    known = np.full((_REMEMBERED, n), -1)
+    known_earned = np.zeros((_REMEMBERED, n))
+    known_helped = np.zeros((_REMEMBERED, n))
+    who = np.zeros(n, dtype=np.int64)
+    chain = np.zeros((1 << n, 1 << n))
+    share = np.zeros(1 << n)
     kept = 0
     for t in range(windows * window):
         for i in range(size - 1, 0, -1):
@@ -118,19 +132,37 @@ def _evolve(population, pay, beta, mutation, error, corner, generations, window,
             order[i], order[j] = order[j], order[i]
         for g in range(size // n):
             for i in range(n):
-                group[i] = population[order[g * n + i]]
-            _group_play(group, pay, earned, helped)
+                one = order[g * n + i]
+                at = i
+                while at > 0 and number[who[at - 1]] > number[one]:
+                    who[at] = who[at - 1]
+                    at -= 1
+                who[at] = one
+            place = 0
             for i in range(n):
-                fitness[order[g * n + i]] = earned[i]
-                cooperation[t // window] += helped[i]
-                payoff[t // window] += earned[i]
+                place = (place * 1000003 + number[who[i]]) & 0x7FFFFFFFFFFF
+            place = (place ^ (place >> 17)) & (_REMEMBERED - 1)
+            seen = True
+            for i in range(n):
+                seen = seen and known[place, i] == number[who[i]]
+            if not seen:
+                for i in range(n):
+                    known[place, i] = number[who[i]]
+                    for a in range(genes):
+                        group[i, a] = population[who[i], a]
+                _group_play(
+                    group, pay, known_earned[place], known_helped[place], chain, share
+                )
+            for i in range(n):
+                fitness[who[i]] = known_earned[place, i]
+                cooperation[t // window] += known_helped[place, i]
+                payoff[t // window] += known_earned[place, i]
         if t >= windows * window // 2:
             kept += 1
             for i in range(size):
                 for a in range(genes):
                     mean[a] += population[i, a]
         for i in range(size):
-            role[i] = i
             if rng.random() < mutation:
                 for a in range(genes):
                     u = rng.random()
@@ -140,12 +172,22 @@ def _evolve(population, pay, beta, mutation, error, corner, generations, window,
                         following[i, a] = 1 - error
                     else:
                         following[i, a] = error + (1 - 2 * error) * rng.random()
+                next_number[i] = unused
+                unused += 1
                 continue
             j = int(rng.random() * size)
-            if rng.random() < 1 / (1 + np.exp(-beta * (fitness[j] - fitness[i]))):
-                role[i] = j
-            following[i] = population[role[i]]
-        population[:] = following
+            luck = rng.random()
+            model = i
+            if number[j] != number[i] and luck < 1 / (
+                1 + np.exp(-beta * (fitness[j] - fitness[i]))
+            ):
+                model = j
+            if next_number[i] != number[model]:
+                next_number[i] = number[model]
+                for a in range(genes):
+                    following[i, a] = population[model, a]
+        population, following = following, population
+        number, next_number = next_number, number
     cooperation /= window * size
     payoff /= window * size
     return cooperation, payoff, mean / (max(kept, 1) * size)

@@ -9,7 +9,15 @@ import pytest
 from npdl.social.games import linear_dilemma
 from npdl.social.policies import Always, FromFunction, Observation, TitForTat, play
 from npdl.social.repeated import all_d, play_group, proportional_tft
-from npdl.social.votes import Voter, expected_cooperation, make_layout, simulate_votes
+from npdl.social.votes import (
+    Voter,
+    _plan,
+    _play_arrays,
+    _play_loops,
+    expected_cooperation,
+    make_layout,
+    simulate_votes,
+)
 
 TFT = Voter("tft")
 TFT_E = Voter("tft", explore=0.1)
@@ -188,3 +196,22 @@ def test_agents_see_the_last_rounds_up_to_their_memory(memory):
     play([FromFunction(look), Always("defect")], 1, 8, memory=memory)
     limit = 8 if memory is None else memory
     assert [len(history) for history in seen] == [min(t, limit) for t in range(8)]
+
+
+@pytest.mark.parametrize("vote_size", [1, 3, 4, 8])
+@pytest.mark.parametrize("count_self", [False, True])
+def test_both_engines_play_the_same_game(vote_size, count_self):
+    """Loops and array operations use the same draws, so they agree exactly."""
+    learner = Voter("q_learning", explore=0.1, learning_rate=0.2, discount=0.8)
+    voters = [learner, TFT_E, Voter("threshold", threshold=0.6), ALL_D, learner]
+    voters += [Voter("tft", generosity=0.2), Voter("random"), ALL_C]
+    voters += [Voter("defect", explore=0.3)]
+    layout = make_layout(len(voters), vote_size, np.random.default_rng(5))
+    plan, payoffs = _plan(voters, layout), (3.1, 0.2, 4.7, 1.0)
+    results = [
+        play(plan, payoffs, 6, 10, 7, count_self, np.random.default_rng(1))
+        for play in (_play_loops, _play_arrays)
+    ]
+    for loops, arrays in zip(*results):
+        assert arrays.std() > 0
+        np.testing.assert_allclose(loops, arrays, atol=1e-13)

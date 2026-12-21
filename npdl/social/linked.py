@@ -12,6 +12,7 @@ stake lies in those aimed favours: 0 is the pure group vote, 1 pure pairwise pla
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import NamedTuple
 
 import numpy as np
@@ -120,6 +121,33 @@ def _favours(first, second, error):
     return time[:, 2] + time[:, 3], time[:, 1] + time[:, 3]
 
 
+@lru_cache(maxsize=8)
+def _meetings(error, linked):
+    """Every type, and how often each helps each other type and a guardian.
+
+    None of this depends on the payoffs, so a sweep over games computes it once.
+    """
+    rules = [
+        rule
+        for rule in range(256)
+        if linked or all((rule >> s) & 1 == (rule >> (s + 2)) & 1 for s in (0, 1, 4, 5))
+    ]
+    types = np.array([(c, rule) for c in (0, 1) for rule in rules])
+    count = len(types)
+    gives = np.empty((count, count))
+    i, j = np.triu_indices(count)
+    gives[i, j], gives[j, i] = _favours(types[i], types[j], error)
+    with_guard = _favours(types, np.array([GUARDIAN] * count), error)
+    found = (types, gives, *with_guard)
+    for table in found:
+        table.setflags(write=False)
+    return found
+
+
+#: Resident types whose invasions are computed together
+_ROWS = 16
+
+
 def evolve_linked(
     game: LinkedGame,
     error: float = 0.01,
@@ -150,16 +178,8 @@ def evolve_linked(
     fixed = round(guardians * size)
     if not 0 <= fixed <= size - 2:
         raise ValueError("guardians must leave at least two players to evolve")
-    rules = [
-        rule
-        for rule in range(256)
-        if linked or all((rule >> s) & 1 == (rule >> (s + 2)) & 1 for s in (0, 1, 4, 5))
-    ]
-    types = np.array([(c, rule) for c in (0, 1) for rule in rules])
+    types, gives, helped_guard, helped_by_guard = _meetings(error, linked)
     count = len(types)
-    gives = np.empty((count, count))
-    i, j = np.triu_indices(count)
-    gives[i, j], gives[j, i] = _favours(types[i], types[j], error)
     # Favours: worth ``gain`` to the receiver, for ``share`` spread over partners
     private = game.share * (game.gain * gives.T - gives)
     rate = np.where(types[:, 0] == 1, 1 - error, error)
@@ -172,8 +192,6 @@ def evolve_linked(
     free = size - fixed
     mutants = np.arange(1, free)
     others = size - 1
-    guard = np.array([GUARDIAN] * count)
-    helped_guard, helped_by_guard = _favours(types, guard, error)
     with_guard = game.share * (game.gain * helped_by_guard - helped_guard)
     with_guard += (
         game.multiplier * (1 - game.share) / game.n * (game.n - 1) * (1 - error)
@@ -181,17 +199,23 @@ def evolve_linked(
     base = alone + fixed / others * with_guard
     met = pool[None, :] + private  # met[i, j]: what i gets from meeting j
     same = np.diag(met)
-    pi_mutant = (
-        base[None, :, None]
-        + ((mutants - 1) * same[None, :, None] + (free - mutants) * met.T[..., None])
-        / others
-    )
-    pi_resident = (
-        base[:, None, None]
-        + (mutants * met[..., None] + (free - mutants - 1) * same[:, None, None])
-        / others
-    )
-    fixation = fixation_probability(pi_mutant, pi_resident, beta)
+    fixation = np.empty((count, count))
+    for at in range(0, count, _ROWS):  # few rows at a time, to stay in the cache
+        rows = slice(at, at + _ROWS)
+        pi_mutant = (
+            base[:, None]
+            + ((mutants - 1) * same[:, None] + (free - mutants) * met.T[rows, :, None])
+            / others
+        )
+        pi_resident = (
+            base[rows, None, None]
+            + (
+                mutants * met[rows, :, None]
+                + (free - mutants - 1) * same[rows, None, None]
+            )
+            / others
+        )
+        fixation[rows] = fixation_probability(pi_mutant, pi_resident, beta)
     share = rare_mutation_distribution(fixation)
     # Partners are guardians or players of the resident's own type
     favours = ((free - 1) * np.diag(gives) + fixed * helped_guard) / others
@@ -231,7 +255,8 @@ def _learn_linked(
     for t in range(rounds):
         total = 0
         for i in range(n):
-            greedy = 1 if public[i, seen[i], 1] > public[i, seen[i], 0] else 0
+            s = seen[i]
+            greedy = 1 if public[i, s, 1] > public[i, s, 0] else 0
             put[i] = 1 - greedy if rng.random() < explore / 2 else greedy
             total += put[i]
         for i in range(n):
@@ -242,34 +267,40 @@ def _learn_linked(
         if not first:
             for i in range(n):
                 for a in range(m):
-                    s, g = before[i, a], given[i, a]
-                    now = private[i, a, stage[i, a]]
-                    target = reward[i, a] + discount * max(now[0], now[1])
-                    private[i, a, s, g] += rate * (target - private[i, a, s, g])
+                    s, g, now = before[i, a], given[i, a], stage[i, a]
+                    best = max(private[i, a, now, 0], private[i, a, now, 1])
+                    old = private[i, a, s, g]
+                    target = reward[i, a] + discount * best
+                    private[i, a, s, g] = old + rate * (target - old)
         first = False
+        done = 0
         for i in range(n):
             for a in range(m):
                 s = stage[i, a]
                 before[i, a] = s
                 greedy = 1 if private[i, a, s, 1] > private[i, a, s, 0] else 0
                 given[i, a] = 1 - greedy if rng.random() < explore / 2 else greedy
+                done += given[i, a]
         for i in range(n):
             helped = 0
+            helps = 0
             for a in range(m):
                 came = given[partner[i, a], back_at[i, a]]
                 helped += came
+                helps += given[i, a]
                 reward[i, a] = (1 - discount) * (worth * came - cost * given[i, a])
             # The whole payoff of the round, favours done included
             earned = back * total - paid * put[i] + worth * helped
-            earned -= cost * given[i].sum()
+            earned -= cost * helps
             after = put[i] * (m + 1) + helped
             best = max(public[i, after, 0], public[i, after, 1])
             target = (1 - discount) * earned + discount * best
-            public[i, seen[i], put[i]] += rate * (target - public[i, seen[i], put[i]])
+            old = public[i, seen[i], put[i]]
+            public[i, seen[i], put[i]] = old + rate * (target - old)
             seen[i] = after
         if t >= skip:
             contributed += total
-            favoured += given.sum()
+            favoured += done
     counted = rounds - skip
     return contributed / (counted * n), favoured / (counted * n * m)
 

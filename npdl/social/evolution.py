@@ -74,9 +74,12 @@ def fixation_probability(
         drop = np.log(fit_resident) - np.log(fit_mutant)
     else:
         raise ValueError(f"unknown rule {rule!r}; use 'fermi' or 'moran'")
+    # 1 / (1 + sum of exp(steps)), scaled by the largest term against overflow
     steps = np.cumsum(drop, axis=-1)
-    zero = np.zeros(steps.shape[:-1] + (1,))
-    return np.exp(-logsumexp(np.concatenate([zero, steps], axis=-1), axis=-1))
+    top = np.maximum(steps.max(-1, keepdims=True), 0.0)
+    steps -= top
+    alone = np.exp(-top[..., 0])
+    return alone / (alone + np.exp(steps, out=steps).sum(-1))
 
 
 def rare_mutation_distribution(fixation: np.ndarray) -> np.ndarray:

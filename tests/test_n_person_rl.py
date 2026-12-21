@@ -8,15 +8,19 @@ they behave correctly in multi-agent scenarios.
 import os
 
 # Import the necessary modules
+import random
 import sys
 from collections import deque
 
-# import pytest  # Optional for pytest runner
+import pytest
+
 # import numpy as np  # Not used in basic tests
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from npdl.core.agents import Agent, create_strategy
+from npdl.core.environment import Environment
+from npdl.core.utils import create_payoff_matrix
 
 
 class TestDailyT026EvenSplitFeatures:
@@ -680,3 +684,24 @@ class TestDailyT216NPersonSixteen:
         assert strategy.N == 16
         assert strategy.state_type == "n_person_basic"
         assert strategy.scale_learning == True
+
+
+@pytest.mark.parametrize("mode", ["neighborhood", "pairwise"])
+@pytest.mark.parametrize(
+    "strategy", ["n_person_q_learning", "n_person_hysteretic_q", "n_person_wolf_phc"]
+)
+def test_group_learners_learn_to_defect_among_defectors(mode, strategy):
+    random.seed(0)
+    learner = Agent(0, strategy=strategy, N=4, alpha_win=0.1, beta=0.05)
+    others = [Agent(i, strategy="always_defect") for i in (1, 2, 3)]
+    env = Environment(
+        [learner, *others],
+        create_payoff_matrix(4),
+        "fully_connected",
+        {},
+        interaction_mode=mode,
+    )
+    rounds = env.run_simulation(2000, use_global_bonus=False)
+    assert any(any(q.values()) for q in learner.q_values.values())
+    late = [r["moves"][0] for r in rounds[1000:]]
+    assert late.count("cooperate") / len(late) < 0.15

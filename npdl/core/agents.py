@@ -1125,6 +1125,22 @@ def create_strategy(strategy_type, **kwargs):
     return strategy_class(**kwargs)
 
 
+# Strategies that learn from every round
+LEARNING_STRATEGIES = frozenset(
+    {
+        "q_learning",
+        "q_learning_adaptive",
+        "lra_q",
+        "hysteretic_q",
+        "wolf_phc",
+        "ucb1_q",
+        "n_person_q_learning",
+        "n_person_hysteretic_q",
+        "n_person_wolf_phc",
+    }
+)
+
+
 class Agent:
     """An autonomous player with a strategy, memory, and score."""
 
@@ -1295,14 +1311,7 @@ class Agent:
 
     def update_q_value(self, action, reward, next_state_actions):
         """Update Q-values if the agent uses Q-learning."""
-        if self.strategy_type in (
-            "q_learning",
-            "q_learning_adaptive",
-            "lra_q",
-            "hysteretic_q",
-            "wolf_phc",
-            "ucb1_q",
-        ):
+        if self.strategy_type in LEARNING_STRATEGIES:
             self.strategy.update(self, action, reward, next_state_actions)
 
     def update_memory(self, my_move, neighbor_moves, reward):

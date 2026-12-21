@@ -6,6 +6,7 @@ from typing import Any, Dict, Hashable, List, Optional, Set, Tuple, Union
 import networkx as nx
 import numpy as np
 
+from npdl.core.agents import LEARNING_STRATEGIES
 from npdl.core.logging_utils import log_network_stats, log_round_stats
 
 
@@ -413,14 +414,7 @@ class Environment:
         # This step uses the memory *just updated* in Step 3.
         # The strategy's `update` method will call `_get_current_state` which reads this new memory.
         for agent in self.agents:
-            if agent.strategy_type in (
-                "q_learning",
-                "q_learning_adaptive",
-                "lra_q",
-                "hysteretic_q",
-                "wolf_phc",
-                "ucb1_q",
-            ):
+            if agent.strategy_type in LEARNING_STRATEGIES:
 
                 # The `next_state_actions` argument to update_q_value is the context
                 # of the *current* round's outcomes that the *strategy's update method* receives.

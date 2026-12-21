@@ -7,6 +7,7 @@ and launching the visualization dashboard.
 
 import argparse
 import importlib.util
+import json
 import os
 import sys
 
@@ -120,6 +121,41 @@ def run_interactive():
         return 1
 
 
+def run_study_command(args):
+    """List studies or run them."""
+    from npdl.studies import STUDIES, run_study
+
+    if args.study_command == "list":
+        for name, entry in STUDIES.items():
+            print(f"{name:20} {entry.question}")
+        return 0
+
+    overrides = {}
+    for item in args.set or []:
+        key, separator, value = item.partition("=")
+        if not separator:
+            print(f"--set needs name=value, got {item!r}")
+            return 2
+        try:
+            overrides[key] = json.loads(value)
+        except json.JSONDecodeError:
+            print(f"--set {key}: {value!r} is not a number, list or quoted string")
+            return 2
+    names = list(STUDIES) if args.name == "all" else [args.name]
+    if len(names) > 1 and overrides:
+        print("--set applies to one study at a time")
+        return 2
+    for name in names:
+        try:
+            folder = run_study(name, args.out, args.quick, args.jobs, overrides)
+        except ValueError as error:
+            print(error)
+            return 2
+        print((folder / "summary.md").read_text(encoding="utf-8").split("## Param")[0])
+        print(f"Saved in {folder}\n")
+    return 0
+
+
 def main():
     """Main entry point for the command-line interface."""
     parser = argparse.ArgumentParser(
@@ -172,6 +208,26 @@ def main():
         "--verbose", action="store_true", help="Enable verbose logging."
     )
 
+    # Study command
+    study_parser = subparsers.add_parser(
+        "study", help="Run a named study on npdl.social"
+    )
+    study_commands = study_parser.add_subparsers(dest="study_command", required=True)
+    study_commands.add_parser("list", help="List the studies and their questions")
+    study_run = study_commands.add_parser("run", help="Run one study, or all")
+    study_run.add_argument("name", help="Study name, or 'all'")
+    study_run.add_argument(
+        "--quick", action="store_true", help="Small version that finishes in seconds"
+    )
+    study_run.add_argument("--jobs", type=int, default=1, help="Worker processes")
+    study_run.add_argument("--out", default="results/studies", help="Output directory")
+    study_run.add_argument(
+        "--set",
+        action="append",
+        metavar="NAME=VALUE",
+        help="Override a parameter; VALUE is JSON, e.g. --set agents=25",
+    )
+
     # Visualization command
     vis_parser = subparsers.add_parser("visualize", help="Run visualization dashboard")
 
@@ -189,6 +245,8 @@ def main():
     # Run the specified command
     if args.command == "simulate":
         return run_simulation(args)
+    elif args.command == "study":
+        return run_study_command(args)
     elif args.command == "visualize":
         return run_visualization()
     elif args.command == "interactive":

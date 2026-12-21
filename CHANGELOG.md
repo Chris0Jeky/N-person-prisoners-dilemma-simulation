@@ -22,6 +22,10 @@
   simulated for Q-learners. `npdl.social.networks` adds exact cooperation
   thresholds for any network and fast group games on networks and hypergraphs.
   `npdl.social.policies` lets any external agent play.
+- `run.py study list` and `run.py study run NAME` run seven named studies built on
+  `npdl.social`. Their tables, figures and findings are in `docs/studies/`.
+- The README leads with the research question, cites the published paper and no
+  longer claims that `simulate` runs `true_pairwise_scenarios.json`.
 - The second framework (`npd_simulator/`), `simple_models/`, `utilities/` and stray
   root files moved to `archive/`. The live tree is `npdl/`, `scripts/`, `tests/`,
   the paper and its two reference code folders. See `archive/MANIFEST.md`.

@@ -7,6 +7,11 @@ Start at the [main README](../README.md) for installation and usage.
 
 ## Documentation Structure
 
+- **[studies/](studies/README.md)** - Results of the seven shipped studies
+- **[SOCIAL_DILEMMAS.md](SOCIAL_DILEMMAS.md)** - `npdl.social`: methods, checks
+  and sources
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Layers, which engine to use, where to
+  add things
 - **[implementation/](implementation/)** - Technical implementation details
   - [`PAIRWISE_MODE.md`](implementation/PAIRWISE_MODE.md) - Pairwise
     interaction modes (aggregate and true pairwise)

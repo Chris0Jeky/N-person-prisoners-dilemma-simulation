@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "collective-risk"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "cacab533106c2a8bc98737585ec518e5394a6ee0a4c4231b1fc5f46bb2678b75",
+  "experiment": "collective-risk",
+  "seed": 0
+}

@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "figure.png",
+      "sha256": "9721d8dd462431aa79bf0568094334e1b8334d87875064aa9e5488e5e8b4a03a",
+      "size_bytes": 161784
+    },
+    {
+      "path": "resolved_config.json",
+      "sha256": "0b50fdd52852cb4f5f3b84c31d3025804e514e853ad8085f4e308ddc4f9b6b44",
+      "size_bytes": 97
+    },
+    {
+      "path": "results.csv",
+      "sha256": "fa9a56b06a9ad5f052bbfe7b24a276f813a5c94b9d2785786f43f9cbd26d8593",
+      "size_bytes": 14402
+    },
+    {
+      "path": "run_info.json",
+      "sha256": "e620f38a027a58affcb7722b960aa3f2e9abbce6f570d8388c196d60950b6242",
+      "size_bytes": 243
+    },
+    {
+      "path": "summary.md",
+      "sha256": "990b206d70384e35e67d5ab2070e99967f8d1761252a6c92c892fee85c68e21d",
+      "size_bytes": 891
+    }
+  ],
+  "config_hash": "61081a0adb3b13d1e8224ce6e62d7156b83a50e38ddd56b74f70b24ee48ce0f6",
+  "experiment": "networks",
+  "seed": 1
+}

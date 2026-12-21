@@ -1,0 +1,69 @@
+# Studies
+
+Seven questions, each with a table, a figure and a manifest. Reproduce any of
+them with `python run.py study run NAME`; the numbers below come from these
+folders. All seven take about two minutes on four cores with `--jobs 4`.
+
+"Exact" means calculated without sampling. Other values are means with 95%
+confidence intervals over independent runs.
+
+| Study | What it shows | Kind |
+|---|---|---|
+| [vote-dial](vote-dial/summary.md) | One step away from pairwise voting costs half of the Collaborative Hill. | exact, simulated |
+| [group-size](group-size/summary.md) | With one move for the whole group, All-or-None still sustains cooperation above a multiplier near 2n / (n + 1). | exact |
+| [changing-games](changing-games/summary.md) | A public good that defection damages sustains cooperation where a permanently better one does not. | exact |
+| [exit-and-punishment](exit-and-punishment/summary.md) | Costly punishment takes over when people may leave, and never when they may not. | exact |
+| [collective-risk](collective-risk/summary.md) | Certain ruin moves groups of 2 to 10 to act, and groups of 20 or 40 not at all. | exact |
+| [networks](networks/summary.md) | How many links agents have matters much more than how unevenly they are spread. | exact per graph |
+| [group-structure](group-structure/summary.md) | Larger groups need a lower return per contribution but a higher multiplier. | simulated |
+
+## The main result: where the Hill ends
+
+![Vote dial](vote-dial/figure.png)
+
+The paper compares two voting models. In pairwise voting an agent treats every
+other agent separately and cooperation survives. In neighbourhood voting it makes
+one move for all and cooperation collapses. The payoffs are the same in both, so
+the difference is how finely an agent can aim. Making that a dial shows where the
+change happens.
+
+- **It happens at the first step.** Among 12 Tit-for-Tat agents and one defector
+  with 10% exploration, cooperation is 46.3% when every co-player gets a separate
+  vote, 37.5% when two share one, and 28.6% when all twelve do. Half of the drop
+  comes from the first step.
+- **Without noise the Hill is a knife edge.** Pairwise voting settles at 11/12.
+  Every coarser vote ends at zero, sooner or later: with two co-players per vote it
+  takes 27 rounds to fall below one half, with twelve it takes 9.
+- **Learners fall too.** Three Q-learners with four Tit-for-Tat agents cooperate
+  67.2 ± 0.9% of the time with separate votes, 34.1 ± 0.2% with two per vote and
+  10.8 ± 0.6% with six.
+- **Learners alone barely climb.** Seven Q-learners reach 19.0 ± 0.8% under
+  pairwise voting and drop to the 5% exploration floor as soon as three share a
+  vote. Here the Hill needs reciprocators to stand on.
+
+Limits: one learning algorithm with one set of parameters, blocks that never
+change, and the paper's payoffs. The Tit-for-Tat results are exact for the rule
+that answers a block with the share of it that cooperated.
+
+## Surprises and nulls
+
+- **All-or-None escapes the valley.** The vote dial shows Tit-for-Tat collapsing
+  under one vote per round. Evolution over all memory-one strategies does not
+  collapse: in groups of 2, 3 and 4 cooperation passes one half at multipliers of
+  1.37, 1.59 and 1.76. The rule fails, not every rule. This needs few errors and
+  full knowledge of how many cooperated.
+- **The simple threshold is a little too optimistic.** 2n / (n + 1) predicts 1.33,
+  1.50 and 1.60. The evolved values are 3% to 10% higher.
+- **Exit works at every fine above zero that we tried.** A fine of 0.25 does as
+  well as 2. Without exit, contributors hold the population less than 0.1% of the
+  time at any fine.
+- **Uneven networks cost little here.** Scale-free networks need at most 14.7% more
+  benefit than an even network with as many links. This is weak selection with
+  averaged payoffs. With payoffs summed over many games, hubs can behave
+  differently, and that is not tested here.
+
+## Add a study
+
+A study is one `Study(...)` entry in `npdl/studies/catalogue.py`: parameters, a
+function that returns a table, one that draws it, and one that states findings
+from the table. Registering it adds it to the command line and the test suite.

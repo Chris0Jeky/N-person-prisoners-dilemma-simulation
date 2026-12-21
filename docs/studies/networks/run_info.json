@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "networks"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "61081a0adb3b13d1e8224ce6e62d7156b83a50e38ddd56b74f70b24ee48ce0f6",
+  "experiment": "networks",
+  "seed": 1
+}

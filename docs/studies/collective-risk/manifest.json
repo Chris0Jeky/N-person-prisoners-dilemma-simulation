@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "figure.png",
+      "sha256": "b7b1cd7b5c561f97e8ede7141b284e7bc0790eca00e2e8ddb5fc59d1b73d7899",
+      "size_bytes": 148897
+    },
+    {
+      "path": "resolved_config.json",
+      "sha256": "cb1a7ad035a1613490aa649f6b760ff820dcde6cd8ee25af6faf0ff68965a8ac",
+      "size_bytes": 378
+    },
+    {
+      "path": "results.csv",
+      "sha256": "9c2979b105546cbae55c96bddc519113ced963e1688a4277dca0b0427e1dbeff",
+      "size_bytes": 4182
+    },
+    {
+      "path": "run_info.json",
+      "sha256": "9a58128d78beb05fde3f04a4b940b41fb4ed33ade0fd5a57d1829c7cf7b7e545",
+      "size_bytes": 257
+    },
+    {
+      "path": "summary.md",
+      "sha256": "bb6462e14bbf8827038debb97a7892ddbd508ee3fb6814a497e4e9c22d679518",
+      "size_bytes": 954
+    }
+  ],
+  "config_hash": "cacab533106c2a8bc98737585ec518e5394a6ee0a4c4231b1fc5f46bb2678b75",
+  "experiment": "collective-risk",
+  "seed": 0
+}

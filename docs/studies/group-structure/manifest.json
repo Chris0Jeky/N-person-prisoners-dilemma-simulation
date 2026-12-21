@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "figure.png",
+      "sha256": "c7b264323b38081b4f425cafd9cccb13eb8189443c53b47edeb4417be613180c",
+      "size_bytes": 128431
+    },
+    {
+      "path": "resolved_config.json",
+      "sha256": "0db65156118a0075f80a9cd3bb64dbd375acf91dfd2dddf376e42817e8e54029",
+      "size_bytes": 267
+    },
+    {
+      "path": "results.csv",
+      "sha256": "98a6e2e559e9f2910c818d4ccfccd1d1cd1f300e21baca8cf83150d8784a73a0",
+      "size_bytes": 8478
+    },
+    {
+      "path": "run_info.json",
+      "sha256": "fd17ad0421cb0e1bfecef1f63aadb66f29449f0561a59f41e175bdcc3d376ef9",
+      "size_bytes": 257
+    },
+    {
+      "path": "summary.md",
+      "sha256": "672120a95de2b913b12e60c2b1efd0d536adb59f383b1cfc9a5daa077a22bc71",
+      "size_bytes": 1011
+    }
+  ],
+  "config_hash": "e561c797ea98fc78599a8df3c1d44de95f53c28b3b1afb17eecac7e129eeeb07",
+  "experiment": "group-structure",
+  "seed": 1
+}

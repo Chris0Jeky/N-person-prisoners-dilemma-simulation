@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "figure.png",
+      "sha256": "e24edc34ae1dbddff2ad9a5319377b9314e995feb45f0bb769f285ca35cd979f",
+      "size_bytes": 95611
+    },
+    {
+      "path": "resolved_config.json",
+      "sha256": "9fadff5a1d771f90463e0348778475a01a8b592ac4f72ca174133963e02e8215",
+      "size_bytes": 345
+    },
+    {
+      "path": "results.csv",
+      "sha256": "5e2baec4d7e23600c8f9e15c8fe40900e45b35caba85a655b9cb34e3c9043c98",
+      "size_bytes": 1954
+    },
+    {
+      "path": "run_info.json",
+      "sha256": "6500dbabcc9dc3601f71fa500ce56ce5745fbe49232b579e7ac643250138aa47",
+      "size_bytes": 255
+    },
+    {
+      "path": "summary.md",
+      "sha256": "4a93bc97af6a463d6cebce70a9ac6f96993d33c01400b440d624663d7f5209da",
+      "size_bytes": 963
+    }
+  ],
+  "config_hash": "8ddfb1628c4a320f40912c46631275b19159bccb1d746af5ab3ceef3c7d700b5",
+  "experiment": "changing-games",
+  "seed": 0
+}

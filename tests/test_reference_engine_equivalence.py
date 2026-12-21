@@ -46,7 +46,7 @@ LEARNERS = (
 )
 
 
-def _original_pairwise_round(env):
+def _original_pairwise_round(env, credit):
     moves = {a.agent_id: a.choose_move([]) for a in env.agents}
     games = {a.agent_id: [] for a in env.agents}
     seen = {a.agent_id: {} for a in env.agents}
@@ -80,12 +80,12 @@ def _original_pairwise_round(env):
     for agent in env.agents:
         if agent.strategy_type in LEARNERS:
             context = agent.memory[-1]["neighbor_moves"]
-            # characterises current behaviour: ``aid`` is left over from the loop
-            # above, so every learner is credited with the last agent's action
-            # and reward.
+            # Up to 1.0.0 the id here was left over from the loop above, so
+            # every learner was credited with the last agent's action and reward.
+            credited = agent.agent_id if credit == "own" else env.agents[-1].agent_id
             agent.update_q_value(
-                action=moves[aid],
-                reward=averages[aid],
+                action=moves[credited],
+                reward=averages[credited],
                 next_state_actions={
                     "opponent_coop_proportion": context["opponent_coop_proportion"]
                 },
@@ -116,10 +116,12 @@ def _state(env):
     ],
     ids=["default", "integers", "floats"],
 )
-def test_pairwise_round_matches_the_pair_by_pair_loop(n, payoffs):
+@pytest.mark.parametrize("credit", ["own", "last_agent"])
+def test_pairwise_round_matches_the_pair_by_pair_loop(n, payoffs, credit):
+    payoffs = {**payoffs, "pairwise_credit": credit}
     random.seed(11)
     original = _build(n, payoffs)
-    expected = [_original_pairwise_round(original) for _ in range(40)]
+    expected = [_original_pairwise_round(original, credit) for _ in range(40)]
     expected_rng = random.getstate()
 
     random.seed(11)
@@ -185,3 +187,37 @@ def test_pairwise_scenarios_use_their_own_payoffs():
     )
     _, payoffs = env.run_round()
     assert sorted(payoffs.values()) == [-1, 7]
+
+
+def _late_cooperation(partner, credit, seed, rounds=3000):
+    """Cooperation of a Q-learner in the last quarter of a four-player game."""
+    random.seed(seed)
+    strategies = ["q_learning", "q_learning", partner, partner]
+    env = Environment(
+        [Agent(i, strategy=s) for i, s in enumerate(strategies)],
+        create_payoff_matrix(4),
+        interaction_mode="pairwise",
+        pairwise_credit=credit,
+    )
+    results = env.run_simulation(rounds)[-rounds // 4 :]
+    return np.mean([r["moves"][0] == "cooperate" for r in results])
+
+
+@pytest.mark.parametrize("partner", ["always_cooperate", "always_defect"])
+def test_pairwise_learners_find_the_dominant_action(partner):
+    """Defection strictly dominates against fixed partners.
+
+    A learner should end at its exploration floor, epsilon / 2 = 0.05.
+    """
+    for seed in range(3):
+        assert _late_cooperation(partner, "own", seed) == pytest.approx(0.05, abs=0.04)
+
+
+def test_the_old_credit_copied_the_last_agent():
+    """Why the default changed: the learner never discovers defection."""
+    assert _late_cooperation("always_cooperate", "last_agent", 0) > 0.9
+
+
+def test_unknown_pairwise_credit_is_rejected():
+    with pytest.raises(ValueError, match="pairwise_credit"):
+        _build(3, {"pairwise_credit": "someone"})

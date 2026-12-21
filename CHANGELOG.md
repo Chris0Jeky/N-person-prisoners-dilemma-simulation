@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Results change for learning agents in `pairwise` mode.** Every pairwise
+  learner was taught from the last agent's action and reward instead of its own,
+  because the update loop reused `agent_id` from the loop before it. Learners now
+  use their own. In a four-player game against two unconditional cooperators the
+  old rule stays at 95% cooperation after 20,000 rounds; the corrected one finds
+  the dominant action and falls to its exploration floor of 5%, but needs more
+  than 300 rounds to do so. Set `"pairwise_credit": "last_agent"` in a scenario to
+  reproduce older output. Neighbourhood mode, `true_pairwise`, the tournament
+  agents and the code behind the paper's figures never used this loop.
 - The reference engine is faster with byte-identical results: a pairwise round
   counts cooperators instead of visiting every pair of agents, and saving looks
   strategies up once. `scripts/benchmarks/reference_engine.py` measures it.

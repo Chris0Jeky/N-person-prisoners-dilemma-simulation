@@ -216,8 +216,10 @@ class TestNeighborhoodVsPairwise:
         env_neighborhood = create_scenario("neighborhood")
         env_pairwise = create_scenario("pairwise")
 
-        # Run much longer simulation for Q-learning to converge
-        num_rounds = 400
+        # Run much longer simulation for Q-learning to converge. 400 rounds used to
+        # look like enough because pairwise learners copied the last agent, an
+        # always-defector here, instead of learning from their own payoffs.
+        num_rounds = 2000
 
         np.random.seed(42)
         random.seed(42)

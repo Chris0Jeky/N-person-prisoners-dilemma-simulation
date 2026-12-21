@@ -11,6 +11,12 @@
   than 300 rounds to do so. Set `"pairwise_credit": "last_agent"` in a scenario to
   reproduce older output. Neighbourhood mode, `true_pairwise`, the tournament
   agents and the code behind the paper's figures never used this loop.
+- New package `npdl.social`: a catalogue of multiplayer dilemmas with their
+  equilibria, exact solutions of repeated n-player games between memory-one
+  strategies (stochastic games included), evolution in finite populations, and
+  exit and punishment institutions. The tests reproduce published results of
+  Hauert et al. 2007, Santos & Pacheco 2011, Pinheiro et al. 2014, Hilbe et al.
+  2015 and Hilbe et al. 2018. See `docs/SOCIAL_DILEMMAS.md`.
 - The second framework (`npd_simulator/`), `simple_models/`, `utilities/` and stray
   root files moved to `archive/`. The live tree is `npdl/`, `scripts/`, `tests/`,
   the paper and its two reference code folders. See `archive/MANIFEST.md`.

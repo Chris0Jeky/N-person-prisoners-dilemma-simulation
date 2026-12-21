@@ -142,3 +142,27 @@ def test_input_validation():
     assert len(pure_strategies(2)) == 16
     with pytest.raises(ValueError, match="too many"):
         pure_strategies(6)
+
+
+def test_long_run_play_stays_in_games_it_can_reach():
+    good, bad = public_goods(2, 1.6), public_goods(2, 1.2)
+    a, b = tables([all_c(2)]), tables([all_d(2)])
+    alone = play_pairs(good, a, b, error=0.1)
+    closed = play_pairs([good, bad], a, b, error=0.1, next_game=[[0] * 3, [1] * 3])
+    for x, y in zip(alone, closed):
+        np.testing.assert_allclose(x, y)
+
+
+def test_long_run_play_weighs_the_games_it_can_end_in():
+    # The first round decides for ever: all cooperate -> game 1, otherwise game 2
+    games = [public_goods(3, r) for r in (1.2, 2.5, 1.5)]
+    follow = [[2, 2, 2, 1], [1] * 4, [2] * 4]
+    a, b = tables([threshold_tft(3, 1)]), tables([all_c(3)])
+    limit = play_pairs(games, a, b, error=0.1, next_game=follow)
+    patient = play_pairs(games, a, b, error=0.1, discount=1 - 1e-7, next_game=follow)
+    for x, y in zip(limit, patient):
+        np.testing.assert_allclose(x, y, atol=1e-5)
+    # With m = 0 everyone always cooperates but for errors, so theory is simple
+    p = 0.9**3
+    ends = [play_pairs(g, a, b, error=0.1).payoff_b[0, 0] for g in games[1:]]
+    assert limit.payoff_b[0, 0] == pytest.approx(p * ends[0] + (1 - p) * ends[1])

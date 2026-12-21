@@ -116,3 +116,12 @@ def test_validation():
         simulate_groups(edge_groups(nx.cycle_graph(4)), {3: linear_dilemma(3)})
     with pytest.raises(ValueError, match="multiple"):
         random_groups(10, 3, 1)
+
+
+@pytest.mark.parametrize("players, size, each, seed", [(10, 5, 4, 0), (60, 3, 4, 37)])
+def test_random_groups_survive_a_swap_that_repairs_a_later_group(
+    players, size, each, seed
+):
+    groups = random_groups(players, size, each, seed).groups
+    assert all(len(set(g)) == size for g in groups)
+    assert (np.bincount(np.concatenate(groups)) == each).all()

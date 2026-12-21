@@ -73,6 +73,8 @@ def _learning_votes(agents, learners, vote_size, replicates, rounds, seed):
 
 
 def _vote_dial(p, run):
+    if p["agents"] < 3:
+        raise ValueError("vote-dial needs at least 3 agents to share a vote")
     sizes = [s for s in range(1, p["agents"]) if (p["agents"] - 1) % s == 0]
     noisy = run(
         _tft_votes,

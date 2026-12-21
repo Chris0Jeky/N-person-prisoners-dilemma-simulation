@@ -14,10 +14,13 @@ _RAMP = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96", "#0b2f61"]
 
 def ordered(count: int) -> List[str]:
     """Colours for ``count`` ordered series, light to dark."""
-    if count > len(_RAMP):
-        raise ValueError(f"at most {len(_RAMP)} ordered series are readable")
     if count == 1:
         return [BLUE]
+    if count > len(_RAMP):  # blend, for studies run with more settings than ours
+        from matplotlib.colors import LinearSegmentedColormap, to_hex
+
+        ramp = LinearSegmentedColormap.from_list("ordered", _RAMP)
+        return [to_hex(ramp(i / (count - 1))) for i in range(count)]
     last = len(_RAMP) - 1
     return [_RAMP[round(i * last / (count - 1))] for i in range(count)]
 

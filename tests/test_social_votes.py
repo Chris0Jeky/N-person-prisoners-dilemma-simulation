@@ -175,3 +175,16 @@ def test_validation():
         expected_cooperation([Voter("q_learning"), ALL_D], 1)
     with pytest.raises(ValueError, match="move must be"):
         Always("abstain")
+
+
+@pytest.mark.parametrize("memory", [None, 0, 1, 3, 5, 50])
+def test_agents_see_the_last_rounds_up_to_their_memory(memory):
+    seen = []
+
+    def look(observation):
+        seen.append(observation.received)
+        return ["cooperate"] * len(observation.groups)
+
+    play([FromFunction(look), Always("defect")], 1, 8, memory=memory)
+    limit = 8 if memory is None else memory
+    assert [len(history) for history in seen] == [min(t, limit) for t in range(8)]

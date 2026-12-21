@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 # run_scenario_generator.py
 import argparse
-import itertools
 import json
 import logging
 import os
 import random
 import time
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict
 
+import networkx as nx
 import numpy as np
 import pandas as pd
 
-from main import save_results, setup_experiment  # Re-use setup and saving
 from npdl.core.logging_utils import setup_logging
 from npdl.experiments import create_run
+from npdl.simulation.evaluate import evaluate_scenarios, play_and_save
 
 # --- Configuration for Scenario Generation ---
 
@@ -115,10 +115,7 @@ def evaluate_scenario_run(env, round_results) -> Dict[str, float]:
         metrics["strategy_dominance"] = max(avg_scores) - min(avg_scores)
 
     # 5. Network characteristics
-    try:
-        metrics["network_clustering"] = nx.average_clustering(env.graph)
-    except:
-        metrics["network_clustering"] = 0.0
+    metrics["network_clustering"] = nx.average_clustering(env.graph)
 
     return metrics
 
@@ -254,13 +251,15 @@ def run_scenario_generation(
     results_dir: str,
     log_level_str: str = "INFO",
     seed: int = 0,
+    jobs: int = 1,
 ):
     """Generates, evaluates, and saves interesting scenarios.
 
     The run is registered: ``results_dir`` doubles as the run directory and
     gains ``run_info.json`` (seed, config hash, command line),
     ``resolved_config.json``, and ``manifest.json``. ``seed`` controls all
-    generation-time randomness so re-runs reproduce artifact hashes.
+    generation-time randomness so re-runs reproduce artifact hashes. ``jobs``
+    processes share the evaluation; the results do not depend on it.
     """
 
     log_level = getattr(logging, log_level_str.upper(), logging.INFO)
@@ -306,62 +305,24 @@ def run_scenario_generation(
     # Draw every candidate before evaluating any. Evaluation reseeds the global
     # generators, so drawing in between made candidates depend on eval_runs.
     candidates = [generate_random_scenario(i) for i in range(num_scenarios_to_generate)]
-    for i, scenario_config in enumerate(candidates):
-        gen_logger.info(
-            f"Evaluating Scenario {i+1}/{num_scenarios_to_generate}: {scenario_config['scenario_name']}"
+    work = [
+        (
+            candidate,
+            range(i * num_eval_runs, (i + 1) * num_eval_runs),
+            evaluate_scenario_run,
         )
-
-        run_metrics_list = []
-        for run_num in range(num_eval_runs):
-            eval_seed = i * num_eval_runs + run_num  # Unique seed
-            random.seed(eval_seed)
-            np.random.seed(eval_seed)
-
-            silent_logger = logging.getLogger(f"silent_run_{i}_{run_num}")
-            silent_logger.setLevel(logging.ERROR)
-            try:
-                env, _ = setup_experiment(scenario_config, silent_logger)
-                round_results = env.run_simulation(
-                    scenario_config["num_rounds"],
-                    logging_interval=scenario_config["num_rounds"]
-                    + 1,  # Disable logging during evaluation
-                    use_global_bonus=scenario_config.get("use_global_bonus", False),
-                    rewiring_interval=scenario_config.get("rewiring_interval", 0),
-                    rewiring_prob=scenario_config.get("rewiring_prob", 0.0),
-                )
-                metrics = evaluate_scenario_run(env, round_results)
-                run_metrics_list.append(metrics)
-            except Exception as e:
-                gen_logger.error(
-                    f"  Error evaluating run {run_num} for {scenario_config['scenario_name']}: {e}"
-                )
-
-        # Aggregate evaluation metrics
-        if run_metrics_list:
-            avg_eval_metrics = {}
-            valid_metrics = [m for m in run_metrics_list if isinstance(m, dict)]
-            if valid_metrics:
-                keys = valid_metrics[0].keys()
-                for key in keys:
-                    values = [
-                        m[key]
-                        for m in valid_metrics
-                        if key in m and not np.isnan(m[key])
-                    ]
-                    avg_eval_metrics[f"avg_{key}"] = (
-                        np.mean(values) if values else np.nan
-                    )
-                evaluated_scenarios.append(
-                    {"config": scenario_config, "metrics": avg_eval_metrics}
-                )
-            else:
-                gen_logger.warning(
-                    f"  No valid evaluation metrics for {scenario_config['scenario_name']}"
-                )
-        else:
-            gen_logger.warning(
-                f"  No evaluation runs succeeded for {scenario_config['scenario_name']}"
+        for i, candidate in enumerate(candidates)
+    ]
+    for candidate, found in zip(candidates, evaluate_scenarios(work, jobs)):
+        name = candidate["scenario_name"]
+        for error in found.errors:
+            gen_logger.error(f"  Error evaluating {name}, {error}")
+        if found.runs:
+            evaluated_scenarios.append(
+                {"config": candidate, "metrics": found.averages()}
             )
+        else:
+            gen_logger.warning(f"  No evaluation runs succeeded for {name}")
 
     gen_logger.info(f"Finished evaluating {len(evaluated_scenarios)} scenarios.")
 
@@ -465,41 +426,10 @@ def run_scenario_generation(
             1, selected_scenario["num_rounds"] // 20
         )
 
-        # Run multiple times and save results
-        for run_number in range(num_save_runs):
-            save_seed = (
-                k + num_scenarios_to_generate
-            ) * num_save_runs + run_number  # Unique seed
-            random.seed(save_seed)
-            np.random.seed(save_seed)
-
-            silent_logger = logging.getLogger(f"silent_save_{k}_{run_number}")
-            silent_logger.setLevel(logging.ERROR)
-            try:
-                env, theoretical_scores = setup_experiment(
-                    selected_scenario, silent_logger
-                )
-                round_results = env.run_simulation(
-                    selected_scenario["num_rounds"],
-                    logging_interval=selected_scenario["logging_interval"],
-                    use_global_bonus=selected_scenario.get("use_global_bonus", False),
-                    rewiring_interval=selected_scenario.get("rewiring_interval", 0),
-                    rewiring_prob=selected_scenario.get("rewiring_prob", 0.0),
-                )
-                # Save full results
-                save_results(
-                    scenario_name,
-                    run_number,
-                    env.agents,
-                    round_results,
-                    results_dir=results_dir,
-                    logger=gen_logger,
-                    env=env,
-                )
-            except Exception as e:
-                gen_logger.error(
-                    f"  ERROR during save run {run_number} for {scenario_name}: {e}"
-                )
+        first = (k + num_scenarios_to_generate) * num_save_runs
+        seeds = range(first, first + num_save_runs)
+        for error in play_and_save(selected_scenario, seeds, results_dir):
+            gen_logger.error(f"  Error saving {scenario_name}, {error}")
         saved_count += 1
 
     end_gen_time = time.time()
@@ -569,6 +499,9 @@ if __name__ == "__main__":
         default=0,
         help="Run seed: controls generation-time randomness and names the registry entry.",
     )
+    parser.add_argument(
+        "--jobs", type=int, default=1, help="Worker processes for the evaluation."
+    )
     args = parser.parse_args()
 
     run_scenario_generation(
@@ -579,4 +512,5 @@ if __name__ == "__main__":
         results_dir=args.results_dir,
         log_level_str=args.log_level,
         seed=args.seed,
+        jobs=args.jobs,
     )

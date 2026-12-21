@@ -3,7 +3,10 @@
 import json
 import logging
 import os
+import random
 from typing import Any, Dict, List, Tuple, Union
+
+import numpy as np
 
 from npdl.core.agents import Agent
 from npdl.core.environment import Environment
@@ -228,3 +231,31 @@ def setup_experiment(
         keep_connected=scenario.get("keep_connected", False),
     )
     return env, theoretical_scores
+
+
+def play_scenario(
+    scenario: Dict[str, Any], seed: int, logger: logging.Logger
+) -> Tuple[World, List[Dict[str, Any]], Dict[str, float]]:
+    """Set a scenario up and play it, reproducibly for a seed.
+
+    Returns:
+        The agents' world after play, one entry per round, and theoretical scores.
+    """
+    random.seed(seed)
+    np.random.seed(seed)
+    world, theoretical_scores = setup_experiment(scenario, logger)
+    return world, play(world, scenario), theoretical_scores
+
+
+def play(world: World, scenario: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Play the rounds a scenario asks for."""
+    if isinstance(world, TruePairwiseSimulationAdapter):
+        world.run()
+        return world.get_round_results()
+    return world.run_simulation(
+        scenario["num_rounds"],
+        logging_interval=scenario.get("logging_interval", 10),
+        use_global_bonus=scenario.get("use_global_bonus", False),
+        rewiring_interval=scenario.get("rewiring_interval", 0),
+        rewiring_prob=scenario.get("rewiring_prob", 0.0),
+    )

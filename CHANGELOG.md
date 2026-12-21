@@ -52,6 +52,13 @@
   learned, and strategies it did not know always cooperated.
 - `npdl/simulation/scenarios.py` reads scenarios and sets them up; the runner only runs
   and saves them.
+- The scenario generators and the parameter sweep share one way to play and measure a
+  scenario, `npdl/simulation/evaluate.py`, and take `--jobs`. They no longer import the
+  deprecated `main.py`.
+- **The scenario generators rank scenarios differently.** Network clustering counts for
+  5% of the score but was always 0, because of a missing import behind a bare
+  `except`. A seed can therefore select other scenarios than before. The evolutionary
+  generator also no longer saves one scenario twice when it won several generations.
 - New package `npdl.social`: a catalogue of multiplayer dilemmas with their
   equilibria, exact solutions of repeated n-player games between memory-one
   strategies (stochastic games included), evolution in finite populations, and

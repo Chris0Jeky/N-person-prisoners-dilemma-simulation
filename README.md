@@ -1,66 +1,86 @@
 # N-Person Prisoner's Dilemma Learning (NPDL)
 
-A framework for simulating, analyzing, and visualizing agent behavior in
-N-Person Prisoner's Dilemma scenarios: classic game-theory strategies and
-reinforcement-learning agents playing on complex networks, with seeded,
-reproducible experiment runs.
+What makes a group cooperate? This simulator studies the N-person iterated
+Prisoner's Dilemma and related social dilemmas with classic strategies, learning
+agents, evolving populations and networks.
 
-One package (`npdl/`), one CLI (`run.py`), one experiment registry
-(`npdl.experiments`). Superseded versioned copies live read-only under
-`archive/` — see [archive/MANIFEST.md](archive/MANIFEST.md).
+It began with one finding. When agents can treat every other agent separately,
+cooperation holds (the *Collaborative Hill*). When each agent has a single vote
+per round, it collapses (the *Tragic Valley*).
 
-## Requirements
+![Cooperation as votes are shared](docs/studies/vote-dial/figure.png)
 
-Runtime dependencies are declared in [pyproject.toml](pyproject.toml):
+> Chris Tcaci and Chris Huyck. *Navigating the N-Person Prisoners' Dilemma: From
+> the Tragic Valley to the Collaborative Hill.* In: Artificial Intelligence XLII
+> (SGAI-AI 2025), LNCS 16301, pp. 259–269. Springer.
+> [doi:10.1007/978-3-032-11402-0_19](https://link.springer.com/chapter/10.1007/978-3-032-11402-0_19)
 
-```bash
-python -m pip install .
-```
+The figure continues that work: it lets 1, 2, 3 or more co-players share a vote
+and shows how fast the Hill is lost. [docs/studies](docs/studies/README.md) has
+this and six more studies with their data.
 
 ## Quick start
 
 ```bash
-python run.py simulate --help      # simulation options
-python run.py simulate --scenario_file scenarios/scenarios.json
-python run.py visualize             # dashboard at http://127.0.0.1:8050/
-python run.py interactive           # play against AI agents
+python -m pip install .            # add ".[fast]" to compile network simulations
+
+python run.py study list                      # the questions you can ask
+python run.py study run vote-dial --quick     # an answer in seconds
+python run.py study run all --jobs 4          # all seven, in about two minutes
+
+python run.py simulate --num_runs 5 --jobs 4  # agent-by-agent scenarios
+python run.py visualize                       # dashboard at http://127.0.0.1:8050/
+python run.py interactive                     # play against the agents
 ```
 
-Point `--scenario_file` at any file in [scenarios/](scenarios/)
-(`scenarios.json`, `enhanced_scenarios.json`, `pairwise_scenarios.json`,
-`true_pairwise_scenarios.json`, `express_scenarios.json`,
-`chris_testing_scenarios.json`); use `--enhanced` for the enhanced set,
-`--results_dir` / `--log_dir` to redirect outputs, `--analyze` to analyze
-after the run, and `--verbose` for debug logging.
+From Python:
 
-`main.py` at the root is a deprecated shim (it emits a
-`DeprecationWarning`); new code should call `python run.py simulate` or
-import from `npdl.simulation.experiments`.
+```python
+from npdl.social.votes import Voter, expected_cooperation
+
+group = [Voter("tft", explore=0.1)] * 12 + [Voter("defect")]
+expected_cooperation(group, vote_size=1)[0]   # 0.46: one vote per co-player
+expected_cooperation(group, vote_size=2)[0]   # 0.37: two share a vote
+expected_cooperation(group, vote_size=12)[0]  # 0.29: one vote for everyone
+```
+
+## What you can ask
+
+| Question | Use |
+|---|---|
+| How do these particular agents play, round by round? | `run.py simulate` and [scenarios/](scenarios/) |
+| What kind of dilemma is this, and where does it settle? | `npdl.social.games` |
+| Which strategies survive when groups play repeatedly? | `npdl.social.evolution`, `npdl.social.repeated` |
+| What if several co-players share a vote? | `npdl.social.votes` |
+| Do punishment and the right to leave help? | `npdl.social.institutions` |
+| Does this network favour cooperation? | `npdl.social.networks` |
+| How does my own agent, or a language model, play? | `npdl.social.policies` |
+
+[docs/SOCIAL_DILEMMAS.md](docs/SOCIAL_DILEMMAS.md) introduces the methods and the
+published results they are checked against. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+explains how the parts fit and where to add your own.
 
 ## Project layout
 
 ```
-run.py                  # canonical CLI (delegates to npdl.cli)
-main.py                 # deprecated shim over npdl.simulation.experiments
+run.py                  # command line: simulate, study, visualize, interactive
 npdl/
-├── cli.py              # simulate / visualize / interactive commands
-├── core/               # agents, environment, payoff utils, logging
-├── simulation/         # experiment runners (setup/run/save)
-├── experiments/        # run registry: seed, config hash, manifest + validators
-├── analysis/           # sweep visualizer, cooperation-pattern analysis
-├── visualization/      # dashboard, data loading/processing, network viz
-└── interactive/        # playable game vs AI agents
-scenarios/              # scenario JSON files + schema.json
-configs/                # sweep configs + schema.json
-scripts/
-├── runners/            # scenario generation, parameter sweep, evolution
-├── demos/              # TFT ecosystem, true pairwise, RL comparison
-└── analysis/           # cooperation-pattern analysis + docs-link checker
-experiments/            # experiment-system notes (registry lives in npdl/)
-tests/                  # test suite + golden fixtures (w0_golden, w5_golden)
-docs/                   # documentation index and guides
-archive/                # superseded versioned copies (read-only) + MANIFEST.md
-paper/                  # paper sources (.tex/.bib/.eps/.plt) + rebuild notes
+├── core/               # reference engine: agents, environment, payoffs
+├── social/             # games, exact repeated play, evolution, votes, networks
+├── studies/            # named studies: parameters, table, figure, findings
+├── simulation/         # scenario runner (set up, run, save)
+├── experiments/        # seeds, config hashes, manifests, schema checks
+├── analysis/           # sweep and cooperation-pattern analysis
+├── visualization/      # dashboard and plots
+└── interactive/        # playable game
+scenarios/              # scenario files + schema
+configs/                # sweep configs + schema
+scripts/                # scenario generation, demos, analysis, benchmarks
+tests/                  # test suite + golden fixtures
+docs/                   # guides, architecture, study results
+paper/                  # paper sources and data
+3-Person_Tragic_vs_Reciprocity/, code_for_website/   # code behind the paper
+archive/                # superseded code, read-only (see MANIFEST.md)
 ```
 
 ## Running simulations
@@ -68,7 +88,9 @@ paper/                  # paper sources (.tex/.bib/.eps/.plt) + rebuild notes
 `python run.py simulate` reads a scenario file (default
 `scenarios/scenarios.json`) and writes per-run results plus logs. Scenario
 files are validated against [scenarios/schema.json](scenarios/schema.json)
-before anything runs, so bad parameters fail fast:
+before anything runs, so bad parameters fail fast. Useful options are
+`--scenario_file`, `--enhanced`, `--num_runs`, `--jobs`, `--results_dir`,
+`--log_dir`, `--analyze` and `--verbose`. `main.py` is a deprecated shim.
 
 ```bash
 python -c "from npdl.experiments import validate_scenario_file; validate_scenario_file('scenarios/scenarios.json'); print('valid')"
@@ -96,10 +118,15 @@ Minimal scenario (neighborhood mode):
 ```
 
 For pairwise play set `"interaction_mode": "pairwise"` (see
-[scenarios/pairwise_scenarios.json](scenarios/pairwise_scenarios.json)) or
-`"true_pairwise"` (see
-[scenarios/true_pairwise_scenarios.json](scenarios/true_pairwise_scenarios.json)
-and [docs/implementation/PAIRWISE_MODE.md](docs/implementation/PAIRWISE_MODE.md)).
+[scenarios/pairwise_scenarios.json](scenarios/pairwise_scenarios.json)). Agents
+then make one move against everyone. For a separate move per opponent, use
+`npdl.core.true_pairwise` as `scripts/demos/demonstrate_true_pairwise.py` does
+(see [docs/implementation/PAIRWISE_MODE.md](docs/implementation/PAIRWISE_MODE.md)),
+or `npdl.social.votes` with `vote_size=1`.
+
+Learning agents need time. In our four-player checks with default settings, a
+Q-learner that ends at 5% cooperation after 3,000 rounds still cooperates 95% of
+the time at round 300. Short scenarios show learning in progress.
 
 ## Experiment registry
 
@@ -174,8 +201,8 @@ pieces in `npdl/core/modular_strategies.py` /
 
 Networks: fully connected, small world (Watts-Strogatz), scale-free
 (Barabasi-Albert), random (Erdos-Renyi), regular. Interaction modes:
-`neighborhood` (play neighbors only, default), `pairwise` (one move vs
-everyone), `true_pairwise` (a separate move per opponent).
+`neighborhood` (play neighbors only, default) and `pairwise` (one move vs
+everyone).
 
 ## Tests
 
@@ -219,8 +246,10 @@ Start at [docs/README.md](docs/README.md):
   [docs/N_PERSON_RL_COMPARISON_PLAN.md](docs/N_PERSON_RL_COMPARISON_PLAN.md),
   [docs/N_PERSON_RL_IMPLEMENTATION_SUMMARY.md](docs/N_PERSON_RL_IMPLEMENTATION_SUMMARY.md)
   — N-person RL analysis track
+- [docs/studies/README.md](docs/studies/README.md) — study results and limits
 - [docs/SOCIAL_DILEMMAS.md](docs/SOCIAL_DILEMMAS.md) — games, repeated play,
-  evolution and institutions in `npdl.social`
+  evolution, votes, institutions and networks in `npdl.social`
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the parts fit together
 - [docs/DASHBOARD.md](docs/DASHBOARD.md) — canonical Dash dashboard
   (launch, data layout, tests)
 - [archive/MANIFEST.md](archive/MANIFEST.md) — what was archived, what

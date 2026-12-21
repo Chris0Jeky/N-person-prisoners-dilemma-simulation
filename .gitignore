@@ -147,3 +147,7 @@ code_for_website/main_runs/final_comparison_charts/csv_results/config_info_20250
 /build/
 /dist/
 *.egg-info/
+
+# Study results are published with the docs
+!docs/studies/*/figure.png
+!docs/studies/*/results.csv

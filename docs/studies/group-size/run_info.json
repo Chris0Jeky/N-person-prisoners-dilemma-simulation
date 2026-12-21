@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "group-size"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "5fd5a817f7f6de4147e317fe141975ab531ad1b30b237ea1b9c68aa2fc33c535",
+  "experiment": "group-size",
+  "seed": 0
+}

@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "exit-and-punishment"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "b83e9000d94f37a5d523426f1eba4ac212d8f6cbdc1645665683694d273aa29f",
+  "experiment": "exit-and-punishment",
+  "seed": 0
+}

@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "vote-dial"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "733eac2a36ac6d28bc232ea9cd1112cee4a95788484ee8197d3d274a4ae52c0f",
+  "experiment": "vote-dial",
+  "seed": 1
+}

@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "changing-games"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "8ddfb1628c4a320f40912c46631275b19159bccb1d746af5ab3ceef3c7d700b5",
+  "experiment": "changing-games",
+  "seed": 0
+}

@@ -124,6 +124,10 @@ then make one move against everyone. For a separate move per opponent, use
 (see [docs/implementation/PAIRWISE_MODE.md](docs/implementation/PAIRWISE_MODE.md)),
 or `npdl.social.votes` with `vote_size=1`.
 
+On sparse networks payoffs scale with the number of neighbours by default. Set
+`"payoff_normalization": "neighborhood"` to compare networks of different density,
+and `"keep_connected": true` to stop rewiring from splitting one.
+
 Learning agents need time. In our four-player checks with default settings, a
 Q-learner that ends at 5% cooperation after 3,000 rounds still cooperates 95% of
 the time at round 300. Short scenarios show learning in progress.

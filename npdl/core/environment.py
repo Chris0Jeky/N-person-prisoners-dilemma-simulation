@@ -39,6 +39,12 @@ class Environment:
                 each pairwise learner from its own action and reward.
                 "last_agent" reproduces releases up to 1.0.0, where every
                 learner was taught from the last agent's action and reward.
+                ``payoffs_for_degree``: a function from an agent's number of
+                neighbours to its payoff matrix. By default all agents share
+                ``payoff_matrix``, indexed by cooperating neighbours, so on
+                sparse networks full local cooperation earns less than R.
+                ``keep_connected``: if true, rewiring never cuts an edge whose
+                loss would disconnect the network.
         """
         self.agents = agents
         self.payoff_matrix = payoff_matrix
@@ -59,6 +65,10 @@ class Environment:
                 "pairwise_credit must be 'own' or 'last_agent', "
                 f"got {self.pairwise_credit!r}"
             )
+
+        self._payoffs_for_degree = kwargs.get("payoffs_for_degree")
+        self._degree_payoffs: Dict[int, Dict[str, List[float]]] = {}
+        self.keep_connected = kwargs.get("keep_connected", False)
 
         # Create network graph
         self.graph = self._create_network_graph()
@@ -233,6 +243,13 @@ class Environment:
             num_cooperating_neighbors = [moves[n_id] for n_id in neighbors].count(
                 "cooperate"
             )
+
+            if self._payoffs_for_degree is not None:
+                degree = len(neighbors)
+                if degree not in self._degree_payoffs:
+                    self._degree_payoffs[degree] = self._payoffs_for_degree(degree)
+                payoffs_c = self._degree_payoffs[degree]["C"]
+                payoffs_d = self._degree_payoffs[degree]["D"]
 
             if moves[agent_id] == "cooperate":
                 payoff = payoffs_c[num_cooperating_neighbors]
@@ -562,6 +579,9 @@ class Environment:
                 if random.random() < disconnect_prob:
                     # Remove the existing edge
                     G.remove_edge(u, v)
+                    if self.keep_connected and not nx.has_path(G, u, v):
+                        G.add_edge(u, v)
+                        continue
 
                     # Find potential new neighbors for u
                     potential_nodes = []

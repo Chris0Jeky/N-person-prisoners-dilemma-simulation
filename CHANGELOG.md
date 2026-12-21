@@ -22,6 +22,13 @@
   simulated for Q-learners. `npdl.social.networks` adds exact cooperation
   thresholds for any network and fast group games on networks and hypergraphs.
   `npdl.social.policies` lets any external agent play.
+- New scenario options, off by default. `"payoff_normalization": "neighborhood"`
+  pays by the cooperating share of an agent's own neighbours, so networks of
+  different density can be compared (#68). `"keep_connected": true` stops rewiring
+  from splitting the network (#67).
+- Fixed: the scenario generator draws all candidates before evaluating them and
+  records the seed it was given (#66). For the same seed, every candidate after
+  the first differs from 1.0.0.
 - `run.py study list` and `run.py study run NAME` run seven named studies built on
   `npdl.social`. Their tables, figures and findings are in `docs/studies/`.
 - The README leads with the research question, cites the published paper and no

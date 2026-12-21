@@ -11,6 +11,10 @@
   than 300 rounds to do so. Set `"pairwise_credit": "last_agent"` in a scenario to
   reproduce older output. Neighbourhood mode, `true_pairwise`, the tournament
   agents and the code behind the paper's figures never used this loop.
+- **Results change for `n_person_*` agents.** The three group learners never learned:
+  the engine only trained strategies on a list that left them out, so their moves came
+  from their starting values. They now learn in both modes. No shipped scenario uses
+  them.
 - New package `npdl.social`: a catalogue of multiplayer dilemmas with their
   equilibria, exact solutions of repeated n-player games between memory-one
   strategies (stochastic games included), evolution in finite populations, and

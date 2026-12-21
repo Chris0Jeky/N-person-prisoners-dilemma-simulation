@@ -23,6 +23,12 @@ def test_neutral_mutants_fix_with_probability_one_over_size(rule):
     assert fixation_probability(flat, flat, 0.5, rule) == pytest.approx(1 / 50)
 
 
+def test_fixation_accepts_whole_numbers():
+    """Three residents, one mutant that always earns one more: 1 / (1 + 2 terms)."""
+    expected = 1 / (1 + np.exp(-1) + np.exp(-2))
+    assert fixation_probability([1, 1], [0, 0], 1) == pytest.approx(expected)
+
+
 def test_constant_advantage_matches_the_moran_closed_form():
     """Relative fitness r: (1 - 1/r) / (1 - 1/r**N)."""
     size, r = 20, 1.1

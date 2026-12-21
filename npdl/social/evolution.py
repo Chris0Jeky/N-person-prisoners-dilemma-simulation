@@ -75,7 +75,7 @@ def fixation_probability(
     else:
         raise ValueError(f"unknown rule {rule!r}; use 'fermi' or 'moran'")
     # 1 / (1 + sum of exp(steps)), scaled by the largest term against overflow
-    steps = np.cumsum(drop, axis=-1)
+    steps = np.cumsum(drop, axis=-1, dtype=float)
     top = np.maximum(steps.max(-1, keepdims=True), 0.0)
     steps -= top
     alone = np.exp(-top[..., 0])

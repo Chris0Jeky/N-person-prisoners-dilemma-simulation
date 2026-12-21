@@ -1,0 +1,12 @@
+{
+  "command": [
+    "run.py",
+    "study",
+    "run",
+    "aimed-help"
+  ],
+  "config_file": "resolved_config.json",
+  "config_hash": "436c55f76415c6c96366a9a3427ea277ec96b82a2084148981705fbba8b9baac",
+  "experiment": "aimed-help",
+  "seed": 1
+}

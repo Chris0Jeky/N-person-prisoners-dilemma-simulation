@@ -1,9 +1,9 @@
 # Studies
 
-Nine questions, each with a table, a figure and a manifest. Reproduce any of
+Ten questions, each with a table, a figure and a manifest. Reproduce any of
 them with `python run.py study run NAME`; the numbers below come from these
 folders. On four cores `learning-groups` takes about ten minutes and the others
-about two together, with `--jobs 4`.
+about four together, with `--jobs 4`.
 
 "Exact" means calculated without sampling. Other values are means with 95%
 confidence intervals over independent runs.
@@ -12,6 +12,7 @@ confidence intervals over independent runs.
 |---|---|---|
 | [vote-dial](vote-dial/summary.md) | One step away from pairwise voting costs half of the Collaborative Hill. | exact, simulated |
 | [group-size](group-size/summary.md) | With one move for the whole group, All-or-None still sustains cooperation above a multiplier near 2n / (n + 1). | exact |
+| [aimed-help](aimed-help/summary.md) | Private favours thrive beside a group vote but do not hold it up, unless about half the people insist. | exact, simulated |
 | [changing-games](changing-games/summary.md) | A public good that defection damages sustains cooperation where a permanently better one does not. | exact |
 | [exit-and-punishment](exit-and-punishment/summary.md) | Costly punishment takes over when people may leave, and never when they may not. | exact |
 | [collective-risk](collective-risk/summary.md) | Certain ruin moves groups of 2 to 10 to act, and groups of 20 or 40 not at all. | exact |
@@ -89,6 +90,30 @@ norm and every way of acting is checked against every rare alternative.
 Limits: everyone agrees on who is good, the population is endless, and norms are fixed
 while behaviour evolves. For groups of 4 and more only the simple norms were searched, so
 a richer norm could do better there.
+
+## Can private favours hold up the group vote?
+
+![Private favours beside a group vote](aimed-help/figure.png)
+
+Each player makes one contribution for the whole group, then decides for each partner
+separately whether to do it a favour, knowing who contributed. In published experiments
+that link kept large groups contributing.
+
+- **Here it does not.** Evolved contributions never exceed 20%, even with 80% of the
+  stakes in private favours. The favours do fine: 93% to 97% are done.
+- **The reason is that policing costs the police.** Refusing a friend over a missed
+  contribution also ends one's own favours, so overlooking it spreads. A free rider who
+  lost all its favours would be worse off from a third of the stakes on.
+- **People who insist change that, in numbers.** With half the stakes private, everybody
+  else contributes half the time once 46% to 56% of the population only helps
+  contributors. With 30% private, even 80% is not enough.
+- **Learners agree.** Q-learners contribute 14% of the time in groups of 5 with half the
+  stakes private, against 5% from exploration alone.
+
+Limits: rare mutation in a population of 100, contributions that do not react to the
+group, one multiplier (1.5) and one worth of a favour (3). People in the
+experiments did withhold favours from low contributors. Here nothing makes players do
+that, so the difference points at what people bring with them, which is not modelled.
 
 ## Surprises and nulls
 

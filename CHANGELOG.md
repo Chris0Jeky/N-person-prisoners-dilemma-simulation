@@ -55,6 +55,8 @@
 - `npdl.social.reputation` finds every norm that keeps a group cooperating when people
   act on each other's standing. It reproduces the published counts for groups of three
   and extends the search to seven. The `group-reputation` study uses it.
+- `npdl.social.linked` puts private favours beside a group vote, with a dial for how much
+  of the stakes can be aimed at one person. The `aimed-help` study uses it.
 - `run.py study list` and `run.py study run NAME` run seven named studies built on
   `npdl.social`. Their tables, figures and findings are in `docs/studies/`.
 - The README leads with the research question, cites the published paper and no

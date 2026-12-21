@@ -19,6 +19,7 @@ and because a published or closed-form result exists to check it against.
 | `evolution` | Which strategies does selection favour? | Moran closed form; dominance of All-or-None in [Pinheiro et al. 2014][p14]; cooperation in the four-player stochastic game of [Hilbe et al. 2018][h18] |
 | `institutions` | Do exit and punishment rescue cooperation? | The published distributions of [Hauert et al. 2007][h07]: 72% punishers, 14% cooperators, 9% loners, 5% defectors |
 | `learning` | When do independent learners settle on cooperation? | The two-player boundary of [the 2026 stability analysis][q26]; the Bellman equation, played out move by move |
+| `linked` | Can favours between two people hold up a vote for the whole group? | Decision-by-decision play; payoffs added up person by person |
 | `reputation` | Which shared norms keep a group cooperating? | The published numbers of stable norms in [2026 work on groups of three][r26]: 656, 250, 128 and 24; simulated populations |
 | `votes` | How much does cooperation depend on how finely an agent can aim its vote? | The paper's plotted averages; the Markov solution in `repeated`; its own simulation |
 | `networks` | Which networks favour cooperation, and what happens in group games on them? | Exact values in [Allen et al. 2017][a17]; the closed form for regular graphs; simulated fixation |
@@ -137,7 +138,9 @@ Read for this work in December 2026.
 
 - [Equilibrium stability as a driver of cooperation among Q-learners][q26], 2026
 - [Indirect reciprocity beyond pairwise interactions][r26], 2026
+- [Hauser, Hendriks, Rand & Nowak 2016][h16], Think global, act local
 
+[h16]: https://pmc.ncbi.nlm.nih.gov/articles/PMC5093714/
 [r26]: https://arxiv.org/abs/2604.25175
 [q26]: https://arxiv.org/abs/2607.13607
 [h07]: https://personal.math.ubc.ca/~hauert/publications/reprints/hauert_science07.pdf

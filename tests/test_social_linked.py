@@ -105,6 +105,21 @@ def test_enough_guardians_make_the_rest_contribute():
     assert few < 0.3 and many > 0.9
 
 
+def test_favours_count_the_guardians_among_the_partners(monkeypatch):
+    """Friends help each other but are refused by guardians in the end."""
+
+    def only_friends(fixation):
+        types = [(c, rule) for c in (0, 1) for rule in range(256)]
+        return np.array([float(t == FRIEND) for t in types])
+
+    monkeypatch.setattr(linked, "rare_mutation_distribution", only_friends)
+    found = evolve_linked(LinkedGame(4, 1.5, 0.5), 0.01, size=20, guardians=0.6)
+    among = _favours(np.array([FRIEND]), np.array([FRIEND]), 0.01)[0][0]
+    beside = _favours(np.array([FRIEND]), np.array([GUARDIAN]), 0.01)[0][0]
+    assert found.favours == pytest.approx((7 * among + 12 * beside) / 19)
+    assert beside < among
+
+
 def test_needed_share_balances_saving_and_loss():
     share = needed_share(20, 1.5, 3.0)
     assert LinkedGame(20, 1.5, share).sacrifice == pytest.approx(share * (3 - 1))

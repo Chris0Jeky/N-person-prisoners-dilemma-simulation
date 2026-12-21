@@ -107,7 +107,7 @@ that link kept large groups contributing.
 - **People who insist change that, in numbers.** With half the stakes private, everybody
   else contributes half the time once 46% to 56% of the population only helps
   contributors. With 30% private, even 80% is not enough.
-- **Learners agree.** Q-learners contribute 15% of the time in groups of 5 with half the
+- **Learners agree.** Q-learners contribute 14% of the time in groups of 5 with half the
   stakes private, against 5% from exploration alone.
 
 Limits: rare mutation in a population of 100, contributions that do not react to the

@@ -47,7 +47,9 @@ def optimal_values(
     after = np.zeros((2, n, n))
     for own in (0, 1):
         for k in range(n):
-            stay = _binomial(k, play[1, k - 1 + own : k + own]) if k else np.ones((1, 1))
+            stay = (
+                _binomial(k, play[1, k - 1 + own : k + own]) if k else np.ones((1, 1))
+            )
             join = (
                 _binomial(n - 1 - k, play[0, k + own : k + own + 1])
                 if k < n - 1
@@ -55,15 +57,27 @@ def optimal_values(
             )
             after[own, k] = _convolve(stay, join)[0]
     # A move earns now and leads to the state (move, co-players' moves)
-    value = np.zeros((2, n, 2))
-    reward = np.einsum("okj,mj->okm", after, game.table)
-    step = 1.0
-    while step > 1e-13:
-        best = value.max(-1)
-        new = (1 - discount) * reward + discount * np.einsum("okj,mj->okm", after, best)
-        step = np.abs(new - value).max()
-        value = new
-    return value
+    reward = (1 - discount) * np.einsum("okj,mj->okm", after, game.table)
+    states = 2 * n
+    # leads[s, m, s']: chance that move m in situation s leads to situation s'
+    leads = np.zeros((states, 2, states))
+    for m in (0, 1):
+        leads[:, m, m * n : (m + 1) * n] = after.reshape(states, n)
+    reward = reward.reshape(states, 2)
+    # Policy iteration: exact, and quick even when the discount is close to 1
+    best = np.zeros(states, dtype=int)
+    while True:
+        rows = np.arange(states)
+        worth = np.linalg.solve(
+            np.eye(states) - discount * leads[rows, best], reward[rows, best]
+        )
+        value = reward + discount * leads @ worth
+        better = np.where(
+            np.abs(value[:, 0] - value[:, 1]) < 1e-12, best, value.argmax(1)
+        )
+        if (better == best).all():
+            return value.reshape(2, n, 2)
+        best = better
 
 
 def stability_margin(
@@ -106,11 +120,14 @@ class LearningResult(NamedTuple):
         all_or_none: Share of rounds in which every learner's habit was
             All-or-None.
         all_defect: Share of rounds in which every learner always defected.
+        habit: ``habit[own last move, k]`` is the share of rounds in which a
+            learner in that situation would have chosen to cooperate.
     """
 
     cooperation: float
     all_or_none: float
     all_defect: float
+    habit: np.ndarray
 
 
 @njit(cache=True)
@@ -123,6 +140,9 @@ def _learn(pay, q, last, rate, explore, discount, rounds, skip, habits, rng):
         for i in range(n):
             for s in range(states):
                 fits[h, i] += (q[i, s, 1] > q[i, s, 0]) == (habits[h, s] == 1)
+    # Rounds each situation was answered with cooperation, and since when
+    willing = np.zeros(states)
+    since = np.full((n, states), skip, dtype=np.int64)
     done = np.zeros(2, dtype=np.int64)
     for h in range(2):
         for i in range(n):
@@ -156,13 +176,26 @@ def _learn(pay, q, last, rate, explore, discount, rounds, skip, habits, rng):
             q[i, s, a] += rate * (target - q[i, s, a])
             now = q[i, s, 1] > q[i, s, 0]
             if was != now:
+                if t >= skip:
+                    if was:
+                        willing[s] += t + 1 - since[i, s]
+                    since[i, s] = t + 1
                 for h in range(2):
                     done[h] -= fits[h, i] == states
                     fits[h, i] += 1 if now == (habits[h, s] == 1) else -1
                     done[h] += fits[h, i] == states
             state[i] = after
+    for i in range(n):
+        for s in range(states):
+            if q[i, s, 1] > q[i, s, 0]:
+                willing[s] += rounds - since[i, s]
     counted = rounds - skip
-    return cooperated / (counted * n), held[0] / counted, held[1] / counted
+    return (
+        cooperated / (counted * n),
+        held[0] / counted,
+        held[1] / counted,
+        willing / (counted * n),
+    )
 
 
 def learn_together(
@@ -211,8 +244,7 @@ def learn_together(
     else:
         raise ValueError(f"start must be 'random' or a strategy, got {start!r}")
     habits = np.stack([h.table.reshape(-1) for h in (all_or_none(n), all_d(n))])
-    return LearningResult(
-        *_learn(
-            game.table, q, last, rate, explore, discount, rounds, skip, habits, rng
-        )
+    cooperation, unanimous, defecting, willing = _learn(
+        game.table, q, last, rate, explore, discount, rounds, skip, habits, rng
     )
+    return LearningResult(cooperation, unanimous, defecting, willing.reshape(2, n))

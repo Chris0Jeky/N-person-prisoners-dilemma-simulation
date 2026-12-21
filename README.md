@@ -17,7 +17,7 @@ per round, it collapses (the *Tragic Valley*).
 
 The figure continues that work: it lets 1, 2, 3 or more co-players share a vote
 and shows how fast the Hill is lost. [docs/studies](docs/studies/README.md) has
-this and six more studies with their data.
+this and more studies with their data.
 
 ## Quick start
 
@@ -26,7 +26,7 @@ python -m pip install .            # add ".[fast]" to compile network simulation
 
 python run.py study list                      # the questions you can ask
 python run.py study run vote-dial --quick     # an answer in seconds
-python run.py study run all --jobs 4          # all seven, in about two minutes
+python run.py study run all --jobs 4          # all of them; some take minutes
 
 python run.py simulate --num_runs 5 --jobs 4  # agent-by-agent scenarios
 python run.py visualize                       # dashboard at http://127.0.0.1:8050/
@@ -52,6 +52,7 @@ expected_cooperation(group, vote_size=12)[0]  # 0.29: one vote for everyone
 | What kind of dilemma is this, and where does it settle? | `npdl.social.games` |
 | Which strategies survive when groups play repeatedly? | `npdl.social.evolution`, `npdl.social.repeated` |
 | What if several co-players share a vote? | `npdl.social.votes` |
+| When do learners settle on cooperation by themselves? | `npdl.social.learning` |
 | Do punishment and the right to leave help? | `npdl.social.institutions` |
 | Does this network favour cooperation? | `npdl.social.networks` |
 | How does my own agent, or a language model, play? | `npdl.social.policies` |

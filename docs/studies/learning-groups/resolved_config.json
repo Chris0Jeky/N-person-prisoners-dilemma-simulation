@@ -1,0 +1,48 @@
+{
+  "discount": 0.9,
+  "explore": 0.1,
+  "other_discounts": [
+    0.6,
+    0.97
+  ],
+  "other_explore": [
+    0.15,
+    0.2
+  ],
+  "other_rates": [
+    0.15,
+    0.2
+  ],
+  "other_rounds": 10000000,
+  "paper_sizes": [
+    2,
+    4,
+    7
+  ],
+  "points": 13,
+  "rate": 0.1,
+  "replicates": 3,
+  "rewards": [
+    2.6,
+    2.8,
+    3.0,
+    3.2,
+    3.4,
+    3.6,
+    3.8,
+    4.0,
+    4.2,
+    4.4,
+    4.6,
+    4.8,
+    4.95
+  ],
+  "rounds": 30000000,
+  "seed": 1,
+  "sizes": [
+    2,
+    3,
+    4,
+    5
+  ]
+}

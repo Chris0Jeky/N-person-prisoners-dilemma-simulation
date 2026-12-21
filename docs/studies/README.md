@@ -1,8 +1,9 @@
 # Studies
 
-Seven questions, each with a table, a figure and a manifest. Reproduce any of
+Eight questions, each with a table, a figure and a manifest. Reproduce any of
 them with `python run.py study run NAME`; the numbers below come from these
-folders. All seven take about two minutes on four cores with `--jobs 4`.
+folders. On four cores `learning-groups` takes about ten minutes and the others
+about two together, with `--jobs 4`.
 
 "Exact" means calculated without sampling. Other values are means with 95%
 confidence intervals over independent runs.
@@ -14,6 +15,7 @@ confidence intervals over independent runs.
 | [changing-games](changing-games/summary.md) | A public good that defection damages sustains cooperation where a permanently better one does not. | exact |
 | [exit-and-punishment](exit-and-punishment/summary.md) | Costly punishment takes over when people may leave, and never when they may not. | exact |
 | [collective-risk](collective-risk/summary.md) | Certain ruin moves groups of 2 to 10 to act, and groups of 20 or 40 not at all. | exact |
+| [learning-groups](learning-groups/summary.md) | Learners alone climb the Hill only if cooperation pays much better, and more so in larger groups. | simulated, theory exact |
 | [networks](networks/summary.md) | How many links agents have matters much more than how unevenly they are spread. | exact per graph |
 | [group-structure](group-structure/summary.md) | Larger groups need a lower return per contribution but a higher multiplier. | simulated |
 
@@ -44,6 +46,27 @@ change happens.
 Limits: one learning algorithm with one set of parameters, blocks that never
 change, and the paper's payoffs. The Tit-for-Tat results are exact for the rule
 that answers a block with the share of it that cooperated.
+
+## Can learners climb the Hill alone?
+
+![Learners in groups](learning-groups/figure.png)
+
+With the paper's payoffs, Q-learners without any Tit-for-Tat partner cooperate 20% of
+the time in pairs and stay at the exploration floor of 5% when four or seven share a
+vote. That is a matter of payoffs, not of learning as such:
+
+- **Pairs need a little more, groups need a lot more.** Cooperating half the time takes
+  a reward for mutual cooperation of 3.33 in pairs and 4.51 with four per vote, where
+  the temptation is 5. With seven, 4.95 is not enough.
+- **A two-player theory carries over, up to a point.** The habit that is hardest to
+  unlearn should win. That predicts the switch within 0.04 of the multiplier on average
+  for pairs and 0.25 for three, but is too hopeful by 0.55 for four and 0.93 for five.
+- **Larger groups cooperate without one shared habit.** Above the switch, pairs and
+  threes mostly all follow All-or-None. Fives almost never do.
+
+Limits: tabular learners that remember one round, constant learning and exploration
+rates, 28 combinations of settings. Close to a switch some runs still remember how
+they started; the largest gap is 0.25, with seven players at the edge of the range.
 
 ## Surprises and nulls
 

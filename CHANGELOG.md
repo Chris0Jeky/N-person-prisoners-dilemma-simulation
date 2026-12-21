@@ -49,6 +49,9 @@
 - Fixed: the scenario generator draws all candidates before evaluating them and
   records the seed it was given (#66). For the same seed, every candidate after
   the first differs from 1.0.0.
+- `npdl.social.learning` predicts and simulates when independent Q-learners in a group
+  settle on cooperation, extending a two-player analysis to any group size. The
+  `learning-groups` study uses it.
 - `run.py study list` and `run.py study run NAME` run seven named studies built on
   `npdl.social`. Their tables, figures and findings are in `docs/studies/`.
 - The README leads with the research question, cites the published paper and no

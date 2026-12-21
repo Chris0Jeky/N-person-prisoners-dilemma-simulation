@@ -26,6 +26,11 @@
   learner updated before its first move keeps its learning rate; and a small-world
   network joins two agents, and refuses `k` below 2 for more, instead of leaving
   everyone alone.
+- Studies run several times faster with the same published tables. Evolution in a
+  large population remembers the outcome of groups it has already solved, since copying
+  makes most groups repeats (`dial-evolution`: about 40 minutes before, 5 now, on four
+  cores). `simulate_votes` runs compiled when Numba is installed and falls back to the
+  array version, which the tests compare with it.
 - New package `npdl.social`: a catalogue of multiplayer dilemmas with their
   equilibria, exact solutions of repeated n-player games between memory-one
   strategies (stochastic games included), evolution in finite populations, and

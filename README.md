@@ -26,7 +26,7 @@ python -m pip install .            # add ".[fast]" to compile the simulations
 
 python run.py study list                      # the questions you can ask
 python run.py study run vote-dial --quick     # an answer in seconds
-python run.py study run all --jobs 4          # all of them, about an hour
+python run.py study run all --jobs 4          # all of them, under half an hour
 
 python run.py simulate --num_runs 5 --jobs 4  # agent-by-agent scenarios
 python run.py visualize                       # dashboard at http://127.0.0.1:8050/

@@ -23,6 +23,8 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
 
+from npdl.social._jit import HAVE_NUMBA, njit
+
 RULES = ("tft", "threshold", "cooperate", "defect", "random", "q_learning")
 
 
@@ -225,6 +227,179 @@ class VoteResult:
     window: int
 
 
+class _Plan(NamedTuple):
+    """One simulation as arrays: rules and layout, ready for either engine."""
+
+    source: np.ndarray  # vote that reaches agent i from its p-th co-player
+    block: np.ndarray  # block of the p-th co-player, the same for every agent
+    sizes: np.ndarray  # co-players per block
+    is_tft: np.ndarray
+    is_threshold: np.ndarray
+    fixed: np.ndarray  # chance of cooperating for rules that ignore what they see
+    first: np.ndarray  # the same in the first round
+    learner: np.ndarray  # position among the learners, or -1
+    explore: np.ndarray
+    generosity: np.ndarray
+    threshold: np.ndarray
+    alpha: np.ndarray
+    gamma: np.ndarray
+
+
+def _plan(voters, layout) -> _Plan:
+    rule = np.array([v.rule for v in voters])
+    tft, threshold = rule == "tft", rule == "threshold"
+    fixed = np.select(
+        [rule == "cooperate", rule == "defect", rule == "random"], [1.0, 0.0, 0.5], 0.0
+    )
+    learns = rule == "q_learning"
+    names = ("explore", "generosity", "threshold", "learning_rate", "discount")
+    return _Plan(
+        layout.peers * layout.votes + layout.back,
+        np.ascontiguousarray(layout.block[0]),
+        np.diff(np.append(layout.starts, len(voters) - 1)),
+        tft,
+        threshold,
+        fixed,
+        np.select([tft | threshold, learns], [1.0, 0.5], fixed),
+        np.where(learns, np.cumsum(learns) - 1, -1),
+        *(np.array([getattr(v, name) for v in voters], dtype=float) for name in names),
+    )
+
+
+@njit(cache=True)
+def _play_loops(plan, payoffs, windows, window, replicates, count_self, rng):
+    """Play round by round, one replicate after the other."""
+    agents, others = plan.source.shape
+    votes = len(plan.sizes)
+    R, S, T, P = payoffs
+    learners = plan.learner.max() + 1
+    q = np.zeros((replicates, learners, votes, 6, 2))
+    state = np.zeros((replicates, learners, votes), dtype=np.int64)
+    vote = np.zeros((replicates, agents * votes), dtype=np.int64)
+    received = np.zeros(votes, dtype=np.int64)
+    wish = np.zeros(agents * votes)
+    cooperation = np.zeros((windows, replicates, agents))
+    earned = np.zeros((windows, replicates, agents))
+    for r in range(replicates):
+        for i in range(agents):
+            e = plan.explore[i]
+            for v in range(votes):
+                chance = (1 - e) * plan.first[i] + e / 2
+                vote[r, i * votes + v] = rng.random() < chance
+    for t in range(windows * window):
+        for r in range(replicates):
+            now = vote[r]
+            for i in range(agents):
+                received[:] = 0
+                for p in range(others):
+                    received[plan.block[p]] += now[plan.source[i, p]]
+                helped = 0
+                gain = 0.0
+                learner = plan.learner[i]
+                for v in range(votes):
+                    size = plan.sizes[v]
+                    own = now[i * votes + v]
+                    share = received[v] / size
+                    # Mean payoff against the block: linear in the share that helped
+                    gained = S + (R - S) * share if own else P + (T - P) * share
+                    helped += own * size
+                    gain += gained * size
+                    seen = (received[v] + own) / (size + 1) if count_self else share
+                    if learner >= 0:
+                        level = 0
+                        if received[v] > 0:
+                            level = 2 if received[v] == size else 1
+                        after = 3 * own + level
+                        table = q[r, learner, v]
+                        best = max(table[after, 0], table[after, 1])
+                        target = gained + plan.gamma[i] * best
+                        old = table[state[r, learner, v], own]
+                        table[state[r, learner, v], own] = old + plan.alpha[i] * (
+                            target - old
+                        )
+                        state[r, learner, v] = after
+                        lead = table[after, 1] - table[after, 0]
+                        # Ties break at random: zero initial values favour nobody
+                        want = 0.5 if lead == 0 else 1.0 * (lead > 0)
+                    elif plan.is_tft[i]:
+                        want = seen + plan.generosity[i] * (1 - seen)
+                    elif plan.is_threshold[i]:
+                        want = 1.0 * (seen >= plan.threshold[i])
+                    else:
+                        want = plan.fixed[i]
+                    e = plan.explore[i]
+                    wish[i * votes + v] = (1 - e) * want + e / 2
+                cooperation[t // window, r, i] += helped / others
+                earned[t // window, r, i] += gain / others
+            for x in range(agents * votes):
+                now[x] = rng.random() < wish[x]
+    return cooperation, earned
+
+
+def _play_arrays(plan, payoffs, windows, window, replicates, count_self, rng):
+    """The same with one array operation per step, for when Numba is missing."""
+    agents, others = plan.source.shape
+    votes = len(plan.sizes)
+    R, S, T, P = payoffs
+    sizes = plan.sizes
+    starts = np.concatenate([[0], np.cumsum(sizes)[:-1]])
+    is_tft, is_threshold, fixed, explore, generosity, threshold = (
+        x[None, :, None]
+        for x in (
+            plan.is_tft,
+            plan.is_threshold,
+            plan.fixed,
+            plan.explore,
+            plan.generosity,
+            plan.threshold,
+        )
+    )
+    learners = np.flatnonzero(plan.learner >= 0)
+    alpha, gamma = (x[None, learners, None] for x in (plan.alpha, plan.gamma))
+    shape = (replicates, agents, votes)
+    q = np.zeros((replicates, len(learners), votes, 6, 2))
+    state = np.zeros((replicates, len(learners), votes), dtype=np.int64)
+
+    def greedy(table_row):
+        diff = table_row[..., 1] - table_row[..., 0]
+        return np.where(diff == 0, 0.5, (diff > 0).astype(float))
+
+    def cast(wish):
+        wish = (1 - explore) * wish + explore / 2
+        return rng.random(shape) < wish
+
+    vote = cast(np.broadcast_to(plan.first[None, :, None], shape))
+    cooperation = np.zeros((windows, replicates, agents))
+    earned = np.zeros((windows, replicates, agents))
+    for t in range(windows * window):
+        received = np.add.reduceat(
+            vote.reshape(replicates, -1)[:, plan.source].astype(np.int64),
+            starts,
+            axis=2,
+        )
+        share = received / sizes
+        gained = np.where(vote, S + (R - S) * share, P + (T - P) * share)
+        cooperation[t // window] += vote @ sizes / others
+        earned[t // window] += gained @ sizes / others
+
+        seen = (received + vote) / (sizes + 1) if count_self else share
+        forgiving = seen + generosity * (1 - seen)
+        wish = np.where(
+            is_tft, forgiving, np.where(is_threshold, seen >= threshold, fixed)
+        )
+        if len(learners):
+            level = np.where(received == 0, 0, np.where(received == sizes, 2, 1))
+            own = vote[:, learners].astype(np.int64)
+            after = 3 * own + level[:, learners]
+            r_, i_, v_ = np.ogrid[:replicates, : len(learners), :votes]
+            target = gained[:, learners] + gamma * q[r_, i_, v_, after].max(-1)
+            q[r_, i_, v_, state, own] += alpha * (target - q[r_, i_, v_, state, own])
+            state = after
+            wish[:, learners] = greedy(q[r_, i_, v_, state])
+        vote = cast(wish)
+    return cooperation, earned
+
+
 def simulate_votes(
     voters: Sequence[Voter],
     vote_size: int,
@@ -238,8 +413,7 @@ def simulate_votes(
 ) -> VoteResult:
     """Play the dilemma with ``vote_size`` co-players sharing each vote.
 
-    Every replicate is an independent population; they are advanced together as
-    arrays. Learners use a table per vote with states (own last vote, nobody /
+    Every replicate is an independent population. Learners use a table per vote with states (own last vote, nobody /
     some / everybody in the block cooperated) and learn from the mean payoff
     against that block.
 
@@ -260,71 +434,14 @@ def simulate_votes(
     agents = len(voters)
     rng = np.random.default_rng(seed)
     layout = make_layout(agents, vote_size, rng if random_layout else None)
-    votes = layout.votes
-    sizes = np.diff(np.append(layout.starts, agents - 1))
-    R, S, T, P = payoffs
-
-    rule = np.array([v.rule for v in voters])
-    explore = np.array([v.explore for v in voters])[None, :, None]
-    threshold = np.array([v.threshold for v in voters])[None, :, None]
-    generosity = np.array([v.generosity for v in voters])[None, :, None]
-    is_tft = (rule == "tft")[None, :, None]
-    is_threshold = (rule == "threshold")[None, :, None]
-    fixed = np.select(
-        [rule == "cooperate", rule == "defect", rule == "random"], [1.0, 0.0, 0.5], 0.0
-    )[None, :, None]
-    first = np.where(np.isin(rule, ["tft", "threshold"]), 1.0, fixed[0, :, 0])
-    learners = np.flatnonzero(rule == "q_learning")
-    shape = (replicates, agents, votes)
-
-    q = np.zeros((replicates, len(learners), votes, 6, 2))
-    state = np.zeros((replicates, len(learners), votes), dtype=np.int64)
-    alpha = np.array([voters[int(i)].learning_rate for i in learners])[None, :, None]
-    gamma = np.array([voters[int(i)].discount for i in learners])[None, :, None]
-
-    def greedy(table_row):
-        # Ties are broken at random, so zero initial values do not favour an action
-        diff = table_row[..., 1] - table_row[..., 0]
-        return np.where(diff == 0, 0.5, (diff > 0).astype(float))
-
-    def cast(wish):
-        wish = (1 - explore) * wish + explore / 2
-        return rng.random(shape) < wish
-
-    wish = np.broadcast_to(first[None, :, None], shape).copy()
-    if len(learners):
-        wish[:, learners] = 0.5
-    vote = cast(wish)
-
-    windows = rounds // window
-    cooperation = np.zeros((windows, replicates, agents))
-    earned = np.zeros((windows, replicates, agents))
-    for t in range(windows * window):
-        received = np.add.reduceat(
-            vote[:, layout.peers, layout.back].astype(np.int64), layout.starts, axis=2
-        )
-        share = received / sizes
-        # Mean payoff against each block: linear in the share that cooperated
-        gained = np.where(vote, S + (R - S) * share, P + (T - P) * share)
-        cooperation[t // window] += vote @ sizes / (agents - 1)
-        earned[t // window] += gained @ sizes / (agents - 1)
-
-        seen = (received + vote) / (sizes + 1) if count_self else share
-        forgiving = seen + generosity * (1 - seen)
-        wish = np.where(
-            is_tft, forgiving, np.where(is_threshold, seen >= threshold, fixed)
-        )
-        if len(learners):
-            level = np.where(received == 0, 0, np.where(received == sizes, 2, 1))
-            own = vote[:, learners].astype(np.int64)
-            after = 3 * own + level[:, learners]
-            row_after = np.take_along_axis(q, after[..., None, None], axis=3)[
-                :, :, :, 0
-            ]
-            target = gained[:, learners] + gamma * row_after.max(-1)
-            r_, i_, v_ = np.ogrid[:replicates, : len(learners), :votes]
-            q[r_, i_, v_, state, own] += alpha * (target - q[r_, i_, v_, state, own])
-            state = after
-            wish[:, learners] = greedy(q[r_, i_, v_, state])
-        vote = cast(wish)
+    play = _play_loops if HAVE_NUMBA else _play_arrays
+    cooperation, earned = play(
+        _plan(voters, layout),
+        tuple(map(float, payoffs)),
+        rounds // window,
+        window,
+        replicates,
+        count_self,
+        rng,
+    )
     return VoteResult(cooperation / window, earned / window, window)

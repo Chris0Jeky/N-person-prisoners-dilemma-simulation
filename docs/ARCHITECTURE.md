@@ -11,6 +11,10 @@ The code has two engines, a layer of studies on top, and one way to record runs.
 | Provenance | `npdl/experiments/` | Seeds, resolved parameters and file hashes for any run. |
 | Command line | `npdl/cli.py`, `run.py` | `simulate`, `study`, `visualize`, `interactive`. |
 
+Inside `npdl/core/`, `strategies.py` holds the fixed rules, `learners.py` the
+Q-learning family, `registry.py` the list of all of them with their settings, and
+`agents.py` and `environment.py` the players and the rounds.
+
 ## Which engine should I use?
 
 - **A specific line-up of agents, round by round:** `npdl.core` with a scenario
@@ -25,7 +29,7 @@ The code has two engines, a layer of studies on top, and one way to record runs.
 |---|---|
 | A dilemma | A function that returns a `Game`, listed in `GAMES`. No engine changes. |
 | A memory-one strategy | A function that returns a `MemoryOne` table. |
-| A strategy with state or learning | A `Strategy` subclass in `npdl/core/agents.py`, listed in `create_strategy`. |
+| A strategy with state or learning | A `Strategy` subclass and one `register_strategy(name, class, settings)` call, in `npdl/core/registry.py` or your own code. Scenario files, logs and saved results then know it. |
 | An institution | A payoff function by head count, passed to `evolve_types`. |
 | A study | A module in `npdl/studies/` with one `Study(...)` entry; see [studies](studies/README.md). |
 

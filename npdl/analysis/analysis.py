@@ -11,6 +11,8 @@ import pandas as pd
 import scipy.stats as stats
 import seaborn as sns
 
+from npdl.core.registry import is_learner
+
 
 def load_results(
     scenario_name: str,
@@ -358,15 +360,7 @@ def create_analysis_report(
     metrics["strategy_average_scores"] = strategy_scores
 
     # For Q-learning agents, calculate final Q-values
-    q_learning_strategies = [
-        "q_learning",
-        "q_learning_adaptive",
-        "lra_q",
-        "hysteretic_q",
-        "wolf_phc",
-        "ucb1_q",
-    ]
-    q_agents = agents_df[agents_df["strategy"].isin(q_learning_strategies)]
+    q_agents = agents_df[agents_df["strategy"].map(is_learner)]
 
     if not q_agents.empty:
         # Check which Q-values column exists in the dataframe

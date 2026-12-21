@@ -16,34 +16,13 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
+from npdl.core.registry import STRATEGIES
+
 MAX_ANALYSIS_ROWS = 100000
 MAX_RATE_CELL_LENGTH = 16384
 MAX_CSV_ROW_LENGTH = 65536
 MAX_ANALYSIS_BYTES = 16 * 1024 * 1024
-KNOWN_STRATEGIES = frozenset(
-    {
-        "random",
-        "always_cooperate",
-        "always_defect",
-        "tit_for_tat",
-        "proportional_tit_for_tat",
-        "tit_for_two_tats",
-        "generous_tit_for_tat",
-        "suspicious_tit_for_tat",
-        "pavlov",
-        "randomprob",
-        "q_learning",
-        "q_learning_adaptive",
-        "lra_q",
-        "hysteretic_q",
-        "wolf_phc",
-        "ucb1_q",
-        "n_person_q_learning",
-        "n_person_hysteretic_q",
-        "n_person_wolf_phc",
-        "TFT",
-    }
-)
+KNOWN_STRATEGIES = frozenset({*STRATEGIES, "TFT"})
 
 
 def parse_strategy_rates(cell):

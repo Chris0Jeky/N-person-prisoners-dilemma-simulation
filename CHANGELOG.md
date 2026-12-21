@@ -35,6 +35,16 @@
   every number with the saved table. `study run` accepts several names and starts its
   worker processes only once.
 - Every study has its own module; `npdl.studies.catalogue` is gone.
+- All strategies of the reference engine and their settings are listed once, in
+  `npdl/core/registry.py`; `register_strategy` adds your own to scenario files.
+  `npdl/core/agents.py` is split into rules, learners and the agent, and every name can
+  still be imported from it. The 66 shipped scenarios give the same moves,
+  payoffs and Q-values as before.
+- **Settings now reach the strategies they were written for.** A learner setting under
+  `agent_params` wins over the one for the whole scenario instead of being ignored. The
+  `n_person_*` learners read `learning_rate`, `epsilon` and the like from the scenario,
+  and their Q-values are saved. `max_possible_payoff` is read. A misspelt setting is an
+  error. No shipped scenario changes.
 - New package `npdl.social`: a catalogue of multiplayer dilemmas with their
   equilibria, exact solutions of repeated n-player games between memory-one
   strategies (stochastic games included), evolution in finite populations, and

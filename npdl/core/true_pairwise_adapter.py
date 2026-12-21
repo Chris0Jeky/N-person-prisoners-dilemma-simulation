@@ -123,8 +123,7 @@ class TruePairwiseAgentAdapter(TruePairwiseAgent):
         if last_move is None:
             return "cooperate"
         if last_move == "defect":
-            # Be generous 10% of the time
-            if np.random.random() < 0.1:
+            if np.random.random() < self.base_agent.strategy.generosity:
                 return "cooperate"
         return last_move
 

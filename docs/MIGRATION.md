@@ -88,3 +88,34 @@ code provenance lives in [../archive/MANIFEST.md](../archive/MANIFEST.md).
 
 These are process records owned by the overhaul parent lane; normal users
 can ignore them.
+
+## Neighbourhood learners now look ahead from the round just played (#73)
+
+In neighbourhood mode learners used to update before the round was stored. The
+situation they valued next was therefore the one they came from, and they could
+not learn how a move changes what follows. They now store the round first, as
+pairwise mode and the paper's own code already did.
+
+Put `"neighborhood_update": "before_memory"` in a scenario to reproduce older
+output exactly. All 66 scenarios that `simulate` runs were checked: with that setting each gives
+the same moves and payoffs as before for the same seed.
+
+Of the 53 shipped neighbourhood scenarios with learners, 16 end clearly elsewhere
+(40 seeds, |z| > 3.3). The figures are the learners' cooperation over the last
+fifth of the run. The other 37 stay within noise or do not change at all.
+
+| Scenario | Before | After | Change, 95% interval |
+|---|---|---|---|
+| `NetworkRewiring_Test` | 93% | 55% | -37 ± 4 |
+| `LRAQ_SweepBest_PropDiscr_vs_TFT` | 89% | 52% | -37 ± 3 |
+| `LRAQ_State_MemEnhanced`, `LRAQ_MemEnh_Len_5`, `LRAQ_MemEnh_Len_20`, `Memory_Comparison` | 51% | 71% | +20 ± 3 |
+| `Combined_Enhancements` | 92% | 78% | -14 ± 2 |
+| `ExponentialPayoff_QL` | 8% | 20% | +12 ± 5 |
+| `SmallWorld_STFT_vs_QL` | 46% | 38% | -8 ± 5 |
+| `UCB1_ScaleFree` | 3% | 11% | +8 ± 2 |
+| `ChrisTesting` | 86% | 78% | -7 ± 3 |
+| `LRAQ_MemEnh_Len_1` | 30% | 37% | +7 ± 1 |
+| `FullyConnected_Mixed` | 27% | 34% | +7 ± 3 |
+| `TF2T_vs_LRAQ_Mem5` | 93% | 87% | -6 ± 1 |
+| `GlobalBonus_Test` | 49% | 53% | +4 ± 2 |
+| `ChrisSW_hystVStft` | 5% | 8% | +3 ± 1 |

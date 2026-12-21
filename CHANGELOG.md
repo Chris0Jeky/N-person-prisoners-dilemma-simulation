@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The reference engine is faster with byte-identical results: a pairwise round
+  counts cooperators instead of visiting every pair of agents, and saving looks
+  strategies up once. `scripts/benchmarks/reference_engine.py` measures it.
+- `run.py simulate` gained `--num_runs` and `--jobs`. Runs are seeded one by one,
+  so output files are the same for any number of worker processes.
+- `npdl.simulation.experiments` no longer carries a second copy of the runner; it
+  re-exports `npdl.simulation.runner`.
+- Fixed: pairwise scenarios now use their own `payoff_params`. The runner used to
+  drop them and play R, S, T, P = 3, 0, 5, 1. Of the shipped scenarios this only
+  changes `Pairwise_Altered_Payoffs`.
 - Validation schemas now ship inside the wheel as package data (`npdl/experiments/schemas/`) (#57).
 
 ## [1.0.0] - 2026-09-27

@@ -83,6 +83,8 @@ def create_strategy(strategy_type: str, **settings) -> Strategy:
 
 def is_learner(name: str) -> bool:
     """Whether a strategy learns from rewards. False for names not listed."""
+    if name == "true_pairwise_q_learning":  # plays individual games without a Strategy
+        return True
     return name in STRATEGIES and STRATEGIES[name].learns
 
 

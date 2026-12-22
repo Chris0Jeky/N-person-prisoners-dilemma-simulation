@@ -136,6 +136,8 @@ def _individual_games(scenario: Dict[str, Any]) -> TruePairwiseSimulationAdapter
         agents += [
             {**own, "type": strategy, "id": len(agents) + i} for i in range(count)
         ]
+    if len(agents) < 2:
+        raise ValueError("individual pairwise games need at least two agents")
     payoffs = {"R": 3, "S": 0, "T": 5, "P": 1, **scenario.get("payoff_params", {})}
     games = TruePairwiseSimulationAdapter(
         {

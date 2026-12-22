@@ -9,8 +9,6 @@ import random
 from copy import deepcopy
 from typing import Any, Dict, List, Optional
 
-import numpy as np
-
 from .agents import Agent
 from .registry import is_learner
 from .true_pairwise import (
@@ -27,9 +25,8 @@ from .true_pairwise import (
 class TruePairwiseAgentAdapter(TruePairwiseAgent):
     """Lets any agent of the reference engine treat every opponent separately.
 
-    Simple reciprocal rules read the memory of the one opponent. All others, learners
-    included, get an independent copy of the agent for each opponent, so what is
-    learned about one never leaks into the play against another.
+    It keeps an independent copy of the agent for each opponent, with all its settings,
+    so what is remembered or learned about one never leaks into the play against another.
     """
 
     def __init__(self, base_agent: Agent, memory_length: int = 10):
@@ -38,23 +35,8 @@ class TruePairwiseAgentAdapter(TruePairwiseAgent):
         self.strategy_type = base_agent.strategy_type
         self.copies: Dict[str, Agent] = {}
 
-        # Map strategy types to behavior
-        self.strategy_map = {
-            "tit_for_tat": self._tft_behavior,
-            "generous_tit_for_tat": self._gtft_behavior,
-            "suspicious_tit_for_tat": self._stft_behavior,
-            "tit_for_two_tats": self._tf2t_behavior,
-            "pavlov": self._pavlov_behavior,
-            "always_cooperate": lambda _: "cooperate",
-            "always_defect": lambda _: "defect",
-            "random": lambda _: np.random.choice(["cooperate", "defect"]),
-        }
-
     def choose_action_for_opponent(self, opponent_id: str, round_num: int) -> str:
         """Choose action based on the wrapped agent's strategy."""
-        if self.strategy_type in self.strategy_map:
-            memory = self.get_opponent_memory(opponent_id)
-            return self.strategy_map[self.strategy_type](memory)
         return self._copy_for(opponent_id).choose_move([])
 
     def _copy_for(self, opponent_id: str) -> Agent:
@@ -75,9 +57,8 @@ class TruePairwiseAgentAdapter(TruePairwiseAgent):
     ):
         """Update memory for a specific opponent interaction."""
         super().update_memory(opponent_id, my_move, opponent_move, reward)
-        if self.strategy_type not in self.strategy_map:
-            seen = self._seen(opponent_id, opponent_move)
-            self._copy_for(opponent_id).update_memory(my_move, seen, reward)
+        seen = self._seen(opponent_id, opponent_move)
+        self._copy_for(opponent_id).update_memory(my_move, seen, reward)
 
     def learn(self, opponent_id: str, chosen_action: str, reward: float) -> None:
         """Teach the copy that played this opponent."""
@@ -104,62 +85,6 @@ class TruePairwiseAgentAdapter(TruePairwiseAgent):
             for other, copy in self.copies.items()
             for state, values in copy.q_values.items()
         }
-
-    def _tft_behavior(self, memory) -> str:
-        """Tit-for-Tat behavior."""
-        last_move = memory.get_last_move()
-        if last_move is None:
-            return "cooperate"
-        return last_move
-
-    def _gtft_behavior(self, memory) -> str:
-        """Generous Tit-for-Tat behavior."""
-        last_move = memory.get_last_move()
-        if last_move is None:
-            return "cooperate"
-        if last_move == "defect":
-            if np.random.random() < self.base_agent.strategy.generosity:
-                return "cooperate"
-        return last_move
-
-    def _stft_behavior(self, memory) -> str:
-        """Suspicious Tit-for-Tat behavior."""
-        last_move = memory.get_last_move()
-        if last_move is None:
-            return "defect"  # Start with defection
-        return last_move
-
-    def _tf2t_behavior(self, memory) -> str:
-        """Tit-for-Two-Tats behavior."""
-        if len(memory.interaction_history) < 2:
-            return "cooperate"
-
-        # Check last two opponent moves
-        last_two = [
-            memory.interaction_history[-2]["opponent_move"],
-            memory.interaction_history[-1]["opponent_move"],
-        ]
-
-        # Defect only if opponent defected twice in a row
-        if all(move == "defect" for move in last_two):
-            return "defect"
-        return "cooperate"
-
-    def _pavlov_behavior(self, memory) -> str:
-        """Pavlov (Win-Stay/Lose-Shift) behavior."""
-        if not memory.interaction_history:
-            return "cooperate"
-
-        last_interaction = memory.interaction_history[-1]
-        my_last_move = last_interaction["my_move"]
-        reward = last_interaction["reward"]
-
-        # Win-stay: If got good reward (3 or 5), repeat move
-        # Lose-shift: If got bad reward (0 or 1), switch move
-        if reward >= 3:
-            return my_last_move
-        else:
-            return "defect" if my_last_move == "cooperate" else "cooperate"
 
 
 def create_true_pairwise_agent(agent_config: Dict[str, Any]) -> TruePairwiseAgent:

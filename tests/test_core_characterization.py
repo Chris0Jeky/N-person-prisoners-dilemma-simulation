@@ -73,7 +73,7 @@ def test_adapter_uses_the_agents_own_generosity(
         Agent(10, strategy="generous_tit_for_tat", **chosen)
     )
     adapter.update_memory("other", "cooperate", "defect", 0)
-    monkeypatch.setattr(np.random, "random", lambda: draw)
+    monkeypatch.setattr(random, "random", lambda: draw)
     assert adapter.choose_action_for_opponent("other", 1) == expected
 
 
@@ -82,11 +82,12 @@ def test_adapter_uses_the_agents_own_generosity(
     [
         ("cooperate", 3, "cooperate"),
         ("defect", 3, "defect"),
-        ("cooperate", 2.999, "defect"),
-        ("defect", 2.999, "cooperate"),
+        ("cooperate", 1.5, "defect"),
+        ("defect", 1.5, "cooperate"),
     ],
 )
 def test_adapter_pavlov_reward_boundary(my_move, reward, expected):
+    """The cut is the one of the aggregate mode, between P and R."""
     adapter = TruePairwiseAgentAdapter(Agent(10, strategy="pavlov"))
     assert adapter.choose_action_for_opponent("other", 0) == "cooperate"
     adapter.update_memory("other", my_move, "defect", reward)

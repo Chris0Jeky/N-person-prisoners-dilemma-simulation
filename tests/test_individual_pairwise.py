@@ -1,5 +1,6 @@
 """Scenarios in which agents make a separate move towards every opponent."""
 
+import ast
 import json
 import logging
 import random
@@ -39,11 +40,7 @@ def play(config, seed=3):
     return env, env.get_round_results()
 
 
-#: These draw from another random generator when they play one opponent at a time
-OTHER_DRAWS = {"random", "generous_tit_for_tat"}
-
-
-@pytest.mark.parametrize("name", sorted(set(STRATEGIES) - OTHER_DRAWS))
+@pytest.mark.parametrize("name", sorted(STRATEGIES))
 @pytest.mark.parametrize("partner", ["tit_for_tat", "randomprob"])
 def test_two_players_play_as_in_the_aggregate_mode(name, partner):
     """With one opponent the two pairwise modes are the same game."""
@@ -76,6 +73,33 @@ def test_learners_treat_opponents_differently():
     assert {other for other, _ in env.agents[0].q_values} == {1, 2}
 
 
+@pytest.mark.parametrize(
+    "name, settings, opening",
+    [
+        ("pavlov", {"initial_move": "defect"}, ["defect", "defect", "defect"]),
+        ("tit_for_two_tats", {"memory_length": 1}, ["cooperate"] * 3),
+        ("tit_for_two_tats", {}, ["cooperate", "cooperate", "defect"]),
+    ],
+)
+def test_simple_rules_keep_their_settings(name, settings, opening):
+    partner = "always_cooperate" if name == "pavlov" else "always_defect"
+    _, rounds = play(scenario({name: 1, partner: 1}, num_rounds=3, **settings))
+    assert [r["moves"][0, 1] for r in rounds] == opening
+
+
+def test_learned_values_of_the_native_learner_are_saved(tmp_path):
+    config = scenario({"true_pairwise_q_learning": 1, "tit_for_tat": 2})
+    path = tmp_path / "one.json"
+    path.write_text(json.dumps([config]))
+    out = tmp_path / "results"
+    folders = {"results_dir": str(out), "log_dir": str(tmp_path / "logs")}
+    run_simulation(scenario_file=str(path), num_runs=1, analyze=False, **folders)
+    (saved,) = out.rglob("*_agents.csv")
+    learner = pd.read_csv(saved).iloc[0]
+    assert "avg_cooperate" in learner.final_q_values_avg
+    assert {other for other, _ in ast.literal_eval(learner.full_q_values)} == {1, 2}
+
+
 def test_payoffs_rounds_noise_and_episodes_are_used():
     config = scenario(
         {"always_cooperate": 3},
@@ -99,6 +123,7 @@ def test_payoffs_rounds_noise_and_episodes_are_used():
         ({"network_type": "random"}, "fully_connected"),
         ({"payoff_type": "threshold"}, "linear payoffs"),
         ({"pairwise_mode": "single"}, "pairwise_mode"),
+        ({"num_agents": 1, "agent_strategies": {"pavlov": 1}}, "two agents"),
     ],
 )
 def test_what_it_cannot_do_is_refused(changes, message):

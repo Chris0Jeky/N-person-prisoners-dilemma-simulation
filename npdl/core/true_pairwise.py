@@ -324,6 +324,15 @@ class TruePairwiseQLearning(TruePairwiseAgent):
         self.state_type = state_type
         self.q_tables: Dict[str, Dict[str, Dict[str, float]]] = {}
 
+    @property
+    def q_values(self) -> Dict[Any, Dict[str, float]]:
+        """Learned values by ``(opponent, situation)``, as other learners save them."""
+        return {
+            (other, state): values
+            for other, table in self.q_tables.items()
+            for state, values in table.items()
+        }
+
     def get_state_for_opponent(self, opponent_id: str) -> str:
         """Get current state for interaction with specific opponent."""
         memory = self.get_opponent_memory(opponent_id)

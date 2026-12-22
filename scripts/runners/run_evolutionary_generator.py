@@ -13,15 +13,15 @@ import argparse
 import itertools
 import json
 import logging
-import multiprocessing
 import os
 import random
 import time
 from collections import defaultdict
 from functools import partial
 from multiprocessing import Pool, cpu_count
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Dict
 
+import networkx as nx
 import numpy as np
 import pandas as pd
 
@@ -47,9 +47,9 @@ from run_scenario_generator import (
     save_scenario_metadata,
 )
 
-from main import save_results, setup_experiment
 from npdl.core.logging_utils import setup_logging
 from npdl.experiments import create_run
+from npdl.simulation.evaluate import evaluate_scenario, play_and_save
 
 
 # --- Enhanced Evaluation Metrics ---
@@ -139,10 +139,7 @@ def calculate_enhanced_metrics(env, round_results) -> Dict[str, float]:
             metrics["strategy_dominance"] = max(avg_scores) - min(avg_scores)
 
     # Network clustering (from original implementation)
-    try:
-        metrics["network_clustering"] = nx.average_clustering(env.graph)
-    except:
-        metrics["network_clustering"] = 0.0
+    metrics["network_clustering"] = nx.average_clustering(env.graph)
 
     # 2. Enhanced Metrics
 
@@ -311,50 +308,15 @@ def calculate_enhanced_interestingness_score(eval_result):
 # --- Parallel Evaluation ---
 def evaluate_scenario_parallel(scenario_config, num_runs, seed_offset=0):
     """Evaluate a single scenario with multiple runs in a worker process."""
-    silent_logger = logging.getLogger(f'silent_eval_{scenario_config["scenario_name"]}')
-    silent_logger.setLevel(logging.ERROR)
-
-    run_metrics_list = []
-    for run_num in range(num_runs):
-        # Set unique seed for this run
-        seed = seed_offset + run_num
-        random.seed(seed)
-        np.random.seed(seed)
-
-        try:
-            env, _ = setup_experiment(scenario_config, silent_logger)
-            round_results = env.run_simulation(
-                scenario_config["num_rounds"],
-                logging_interval=scenario_config["num_rounds"]
-                + 1,  # Disable logging during evaluation
-                use_global_bonus=scenario_config.get("use_global_bonus", False),
-                rewiring_interval=scenario_config.get("rewiring_interval", 0),
-                rewiring_prob=scenario_config.get("rewiring_prob", 0.0),
-            )
-            metrics = calculate_enhanced_metrics(env, round_results)
-            run_metrics_list.append(metrics)
-        except Exception as e:
-            # Just log to console - worker process logging might not work properly
-            print(
-                f"Error in worker for {scenario_config['scenario_name']}, run {run_num}: {e}"
-            )
-
-    # Aggregate metrics across runs
-    avg_eval_metrics = {}
-    valid_metrics = [m for m in run_metrics_list if isinstance(m, dict)]
-
-    if valid_metrics:
-        keys = set().union(*[set(m.keys()) for m in valid_metrics])
-        for key in sorted(keys):
-            values = [
-                m[key] for m in valid_metrics if key in m and not np.isnan(m[key])
-            ]
-            avg_eval_metrics[f"avg_{key}"] = np.mean(values) if values else np.nan
+    seeds = range(seed_offset, seed_offset + num_runs)
+    found = evaluate_scenario(scenario_config, seeds, calculate_enhanced_metrics)
+    for error in found.errors:
+        print(f"Error in worker for {scenario_config['scenario_name']}, {error}")
 
     return {
         "config": scenario_config,
-        "metrics": avg_eval_metrics,
-        "num_valid_runs": len(valid_metrics),
+        "metrics": found.averages(),
+        "num_valid_runs": len(found.runs),
     }
 
 
@@ -913,7 +875,11 @@ def run_evolutionary_scenario_generation(
     )
 
     # Select top N scenarios to save full results
-    top_scenarios = best_scenarios[:top_n_to_save]
+    # A scenario kept through several generations counts once, with its best score
+    unique = {}
+    for scenario in best_scenarios:
+        unique.setdefault(scenario["config"]["scenario_name"], scenario)
+    top_scenarios = list(unique.values())[:top_n_to_save]
 
     # Save the full configurations for reference
     selected_configs = [scenario["config"] for scenario in top_scenarios]
@@ -936,41 +902,10 @@ def run_evolutionary_scenario_generation(
             1, selected_scenario["num_rounds"] // 20
         )
 
-        # Run multiple times and save results
-        for run_number in range(save_runs):
-            seed = 10000 + (
-                k * save_runs + run_number
-            )  # Use a completely different seed range
-            random.seed(seed)
-            np.random.seed(seed)
-
-            silent_logger = logging.getLogger(f"silent_save_{k}_{run_number}")
-            silent_logger.setLevel(logging.ERROR)
-            try:
-                env, theoretical_scores = setup_experiment(
-                    selected_scenario, silent_logger
-                )
-                round_results = env.run_simulation(
-                    selected_scenario["num_rounds"],
-                    logging_interval=selected_scenario["logging_interval"],
-                    use_global_bonus=selected_scenario.get("use_global_bonus", False),
-                    rewiring_interval=selected_scenario.get("rewiring_interval", 0),
-                    rewiring_prob=selected_scenario.get("rewiring_prob", 0.0),
-                )
-                # Save full results
-                save_results(
-                    scenario_name,
-                    run_number,
-                    env.agents,
-                    round_results,
-                    results_dir=results_dir,
-                    logger=gen_logger,
-                    env=env,
-                )
-            except Exception as e:
-                gen_logger.error(
-                    f"  ERROR during save run {run_number} for {scenario_name}: {e}"
-                )
+        # A completely different range from the evaluation seeds
+        seeds = range(10000 + k * save_runs, 10000 + (k + 1) * save_runs)
+        for error in play_and_save(selected_scenario, seeds, results_dir):
+            gen_logger.error(f"  Error saving {scenario_name}, {error}")
         saved_count += 1
 
     end_time = time.time()

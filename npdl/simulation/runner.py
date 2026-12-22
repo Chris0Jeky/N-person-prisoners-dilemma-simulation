@@ -26,10 +26,9 @@ from npdl.core.logging_utils import (
     setup_logging,
 )
 from npdl.core.registry import is_learner
-from npdl.core.true_pairwise_adapter import TruePairwiseSimulationAdapter
 from npdl.experiments import ValidationError
 from npdl.simulation.output_paths import prepare_run_directory, write_run_metadata
-from npdl.simulation.scenarios import World, load_scenarios, setup_experiment
+from npdl.simulation.scenarios import World, load_scenarios, play, setup_experiment
 
 # For analysis
 try:
@@ -313,17 +312,7 @@ def execute_run(
 
     start = time.time()
     try:
-        if isinstance(env, TruePairwiseSimulationAdapter):
-            env.run()
-            round_results = env.get_round_results()
-        else:
-            round_results = env.run_simulation(
-                scenario["num_rounds"],
-                logging_interval=scenario.get("logging_interval", 10),
-                use_global_bonus=scenario.get("use_global_bonus", False),
-                rewiring_interval=scenario.get("rewiring_interval", 0),
-                rewiring_prob=scenario.get("rewiring_prob", 0.0),
-            )
+        round_results = play(env, scenario)
     except Exception as e:
         return RunOutcome(
             run_number,

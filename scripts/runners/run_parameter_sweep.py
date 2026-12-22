@@ -4,17 +4,15 @@ import itertools
 import json
 import logging
 import os
-import random
 import time
-from typing import Any, Dict, List
+from functools import partial
 
 import numpy as np
 import pandas as pd
 
-# Adjust imports based on your final structure if main.py was split
-from main import setup_experiment
 from npdl.core.logging_utils import setup_logging
 from npdl.experiments import create_run
+from npdl.simulation.evaluate import evaluate_scenarios
 
 
 # --- Helper function to extract performance ---
@@ -59,6 +57,7 @@ def run_single_strategy_sweep(
     base_scenario_template,
     global_settings,
     seed=0,
+    jobs=1,
 ):
     """Runs the parameter sweep for one specified strategy.
 
@@ -66,7 +65,8 @@ def run_single_strategy_sweep(
     strategies share ``output_base_dir`` as the run dir, which gains
     ``run_info.json``, ``resolved_config.json``, and ``manifest.json``.
     ``seed`` offsets the per-run simulation seeds (default 0 reproduces the
-    legacy seed sequence exactly).
+    legacy seed sequence exactly). ``jobs`` processes share the work; the results do
+    not depend on it.
     """
 
     parameter_grid = strategy_config["parameter_grid"]
@@ -102,20 +102,11 @@ def run_single_strategy_sweep(
 
     sweep_logger.info(f"Total combinations to test: {len(combinations)}")
 
-    results_list = []
-    total_simulations = len(combinations) * num_runs
-    completed_simulations = 0
+    work = []
     start_sweep_time = time.time()
 
     for i, combo_values in enumerate(combinations):
         combo_params = dict(zip(param_names, combo_values))
-        sweep_logger.info(
-            f"Testing Combination {i+1}/{len(combinations)}: {combo_params}"
-        )
-        print(
-            f"  Strategy: {target_strategy} | Combo {i+1}/{len(combinations)}: {combo_params}"
-        )  # Console feedback
-
         # --- Create the specific scenario for this combination ---
         current_scenario = base_scenario_template.copy()  # Start with base
         current_scenario["scenario_name"] = (
@@ -144,73 +135,20 @@ def run_single_strategy_sweep(
         )
         # --- End Scenario Creation ---
 
-        combo_run_metrics = []
-        for run_number in range(num_runs):
-            run_seed = seed * 100000 + (i * num_runs) + run_number  # Unique seed
-            random.seed(run_seed)
-            np.random.seed(run_seed)
+        first = seed * 100000 + i * num_runs
+        measure = partial(
+            calculate_performance_metrics, target_strategy=target_strategy
+        )
+        work.append((current_scenario, range(first, first + num_runs), measure))
 
-            # Create a temporary silent logger for setup_experiment to avoid spam
-            silent_logger = logging.getLogger("silent_setup")
-            silent_logger.setLevel(logging.ERROR)  # Or WARNING
-
-            try:
-                env, _ = setup_experiment(current_scenario, silent_logger)
-
-                # Run simulation without excessive logging/saving
-                round_results = env.run_simulation(
-                    current_scenario["num_rounds"],
-                    logging_interval=current_scenario["num_rounds"] + 1,
-                    use_global_bonus=current_scenario.get("use_global_bonus", False),
-                    rewiring_interval=current_scenario.get("rewiring_interval", 0),
-                    rewiring_prob=current_scenario.get("rewiring_prob", 0.0),
-                )
-
-                metrics = calculate_performance_metrics(
-                    env, round_results, target_strategy
-                )
-                combo_run_metrics.append(metrics)
-                completed_simulations += 1
-
-            except Exception as e:
-                sweep_logger.error(
-                    f"  ERROR during run {run_number+1} for combo {combo_params}: {e}",
-                    exc_info=False,
-                )
-                combo_run_metrics.append(
-                    {}
-                )  # Append empty dict or nan dict on error? Let's append empty.
-
-        # Aggregate metrics for this combination
-        avg_metrics = {}
-        valid_run_metrics = [
-            m for m in combo_run_metrics if isinstance(m, dict) and m
-        ]  # Filter empty dicts too
-
-        if valid_run_metrics:
-            all_keys = set()
-            for m in valid_run_metrics:
-                all_keys.update(m.keys())
-            metric_keys = sorted(all_keys)
-
-            for key in metric_keys:
-                values = [
-                    m[key]
-                    for m in valid_run_metrics
-                    if key in m and not np.isnan(m[key])
-                ]  # Exclude NaNs from calcs
-                if values:
-                    avg_metrics[f"avg_{key}"] = np.mean(values)
-                    avg_metrics[f"std_{key}"] = np.std(values)
-                else:
-                    avg_metrics[f"avg_{key}"] = np.nan
-                    avg_metrics[f"std_{key}"] = np.nan
-
-        results_list.append({**combo_params, **avg_metrics})
-        progress = ((i + 1) / len(combinations)) * 100
-        print(
-            f"  Strategy: {target_strategy} | Combo {i+1}/{len(combinations)} complete. Progress: {progress:.1f}%"
-        )  # Console feedback
+    results_list = []
+    for combo_values, found in zip(combinations, evaluate_scenarios(work, jobs)):
+        combo_params = dict(zip(param_names, combo_values))
+        for error in found.errors:
+            sweep_logger.error(f"  Error with {combo_params}, {error}")
+        averages = found.averages(spread=True)
+        sweep_logger.info(f"{combo_params}: {averages}")
+        results_list.append({**combo_params, **averages})
 
     # --- Save and Summarize Results for this Strategy ---
     if not results_list:
@@ -269,6 +207,7 @@ if __name__ == "__main__":
         default=0,
         help="Run seed: offsets per-run simulation seeds; re-running reproduces the manifest.",
     )
+    parser.add_argument("--jobs", type=int, default=1, help="Worker processes.")
     args = parser.parse_args()
 
     # Load sweep configuration from JSON
@@ -337,6 +276,7 @@ if __name__ == "__main__":
             base_scenario_template,
             global_settings,
             seed=args.seed,
+            jobs=args.jobs,
         )
 
     manifest = sweep_run.finalize()

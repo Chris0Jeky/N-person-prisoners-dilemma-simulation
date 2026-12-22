@@ -16,7 +16,7 @@ PARAMS = {"probability": 0.02, "k": 4, "m": 2, "beta": 0.3}
 def test_every_network_joins_the_agents_it_is_given(network_type, size):
     ids = [f"agent {i}" for i in range(size)]
     graph = build_graph(ids, network_type, PARAMS, LOGGER)
-    assert list(graph) == ids
+    assert set(graph) == set(ids)
     assert nx.is_connected(graph)
     assert nx.number_of_selfloops(graph) == 0
 

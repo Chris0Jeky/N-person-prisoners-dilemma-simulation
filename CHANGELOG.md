@@ -28,7 +28,7 @@
   everyone alone.
 - Studies run several times faster with the same published tables. Evolution in a
   large population remembers the outcome of groups it has already solved, since copying
-  makes most groups repeats (`dial-evolution`: about 40 minutes before, 5 now, on four
+  makes most groups repeats (`dial-evolution`: about 40 minutes before, 4 now, on four
   cores). `simulate_votes` runs compiled when Numba is installed and falls back to the
   array version, which the tests compare with it.
 - `python run.py study check NAME...` computes published studies again and compares

@@ -19,20 +19,17 @@ import numpy as np
 import pandas as pd
 
 from npdl.core.agents import Agent
-from npdl.core.environment import Environment
+from npdl.core.environment import Environment  # noqa: F401  (tests patch it here)
 from npdl.core.logging_utils import (
     generate_ascii_chart,
     log_experiment_summary,
     setup_logging,
 )
-from npdl.core.registry import find_strategy, is_learner
-from npdl.core.utils import create_payoff_matrix
-from npdl.experiments import ValidationError, validate_scenario_file
-from npdl.simulation.output_paths import (
-    prepare_run_directory,
-    validate_scenario_names,
-    write_run_metadata,
-)
+from npdl.core.registry import is_learner
+from npdl.core.true_pairwise_adapter import TruePairwiseSimulationAdapter
+from npdl.experiments import ValidationError
+from npdl.simulation.output_paths import prepare_run_directory, write_run_metadata
+from npdl.simulation.scenarios import World, load_scenarios, setup_experiment
 
 # For analysis
 try:
@@ -42,187 +39,9 @@ except (ImportError, NameError):
     analyze_multiple_scenarios = None
 
 
-def load_scenarios(file_path: str) -> List[Dict[str, Any]]:
-    """Load scenario definitions from a JSON file.
-
-    Args:
-        file_path: Path to the JSON file containing scenario definitions
-
-    Returns:
-        List of scenario dictionaries
-
-    Raises:
-        FileNotFoundError: If the scenario file doesn't exist
-        json.JSONDecodeError: If the scenario file is invalid JSON
-        ValidationError: If the scenario file fails schema validation
-        ValueError: If scenario names are unsafe or collide
-    """
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"Scenario file not found: {file_path}")
-
-    validate_scenario_file(file_path)
-    with open(file_path, "r") as f:
-        scenarios = json.load(f)
-    validate_scenario_names(scenarios)
-    return scenarios
-
-
-def _agent_settings(scenario: Dict[str, Any], strategy: str) -> Dict[str, Any]:
-    """Collect what a scenario says about agents with this strategy.
-
-    Settings at the top level hold for every strategy that takes them. Those under
-    ``agent_params[strategy]`` hold for one strategy and win.
-    """
-    entry = find_strategy(strategy)
-    settings = {
-        "strategy": strategy,
-        "memory_length": scenario.get("memory_length", 10),
-        "q_init_type": scenario.get("q_init_type", "zero"),
-        "max_possible_payoff": scenario.get(
-            "max_possible_payoff", scenario.get("payoff_params", {}).get("T", 5.0)
-        ),
-        **{name: scenario[name] for name in entry.settings if name in scenario},
-    }
-    own = scenario.get("agent_params", {}).get(strategy, {})
-    unknown = set(own) - set(settings) - set(entry.settings)
-    if unknown:
-        raise ValueError(f"agent_params: {strategy} has no setting {sorted(unknown)}")
-    return {**settings, **own}
-
-
-def setup_experiment(
-    scenario: Dict[str, Any], logger: logging.Logger
-) -> Tuple[Environment, Dict[str, float]]:
-    """Sets up agents and environment for a scenario run.
-
-    Args:
-        scenario: Scenario dictionary containing simulation parameters
-        logger: Logger object for logging information
-
-    Returns:
-        Tuple of (Environment, theoretical_scores_dict)
-
-    Raises:
-        ValueError: If the scenario contains invalid parameters
-    """
-    logger.debug(f"Setting up agents for scenario: {scenario['scenario_name']}")
-    agents = []
-    agent_id_counter = 0
-
-    if "agent_strategies" not in scenario:
-        raise ValueError(
-            f"Missing 'agent_strategies' in scenario: {scenario['scenario_name']}"
-        )
-
-    for strategy, count in scenario["agent_strategies"].items():
-        agent_settings = _agent_settings(scenario, strategy)
-        for _ in range(count):
-            agents.append(Agent(agent_id_counter, **agent_settings))
-            agent_id_counter += 1
-
-    # Create payoff matrix
-    payoff_type = scenario.get("payoff_type", "linear")
-    payoff_params = scenario.get("payoff_params", {})
-    payoff_matrix = create_payoff_matrix(
-        scenario["num_agents"], payoff_type=payoff_type, params=payoff_params
-    )
-
-    normalization = scenario.get("payoff_normalization", "population")
-    if normalization not in ("population", "neighborhood"):
-        raise ValueError(
-            "payoff_normalization must be 'population' or 'neighborhood', "
-            f"got {normalization!r}"
-        )
-
-    def payoffs_for_degree(degree):
-        """Payoffs by the cooperating share of an agent's own neighbours."""
-        return create_payoff_matrix(
-            degree + 1, payoff_type=payoff_type, params=payoff_params
-        )
-
-    # Calculate Theoretical Global Scores (using the created matrix's C/D lists)
-    N_agents = scenario["num_agents"]
-    C_payoffs = payoff_matrix["C"]
-    D_payoffs = payoff_matrix["D"]
-
-    # Payoff C(k) means payoff for coop when k *others* cooperate (so k+1 total cooperators)
-    # Payoff D(k) means payoff for defect when k *others* cooperate
-    max_coop_score_per_agent = C_payoffs[N_agents - 1] if N_agents > 0 else 0
-    max_defect_score_per_agent = D_payoffs[0] if N_agents > 0 else 0
-
-    theoretical_scores = {
-        "max_cooperation": N_agents * max_coop_score_per_agent,
-        "max_defection": N_agents * max_defect_score_per_agent,
-    }
-
-    # Calculate half-half (approximate for odd N)
-    if N_agents > 0:
-        n_coop = N_agents // 2
-        n_defect = N_agents - n_coop
-        # Payoff for a cooperator: C(n_coop - 1) as n_coop-1 others cooperate
-        # Payoff for a defector: D(n_coop) as n_coop others cooperate
-        c_idx = max(0, n_coop - 1)  # Index for C payoff list
-        d_idx = n_coop  # Index for D payoff list
-
-        # Ensure indices are within bounds
-        c_idx = min(c_idx, N_agents - 1)
-        d_idx = min(d_idx, N_agents - 1)
-
-        score_coop = C_payoffs[c_idx] if n_coop > 0 else 0
-        score_defect = D_payoffs[d_idx] if n_defect > 0 else 0
-
-        theoretical_scores["half_half"] = (n_coop * score_coop) + (
-            n_defect * score_defect
-        )
-    else:
-        theoretical_scores["half_half"] = 0
-
-    # Create environment
-    interaction_mode = scenario.get("interaction_mode", "neighborhood")
-    pairwise_mode = scenario.get(
-        "pairwise_mode", "aggregate"
-    )  # aggregate or individual
-
-    # Check if we should use true pairwise implementation
-    if interaction_mode == "pairwise" and pairwise_mode == "individual":
-        # Use the true pairwise implementation
-        from npdl.core.true_pairwise_adapter import TruePairwiseSimulationAdapter
-
-        # Create config for true pairwise
-        true_pairwise_config = {
-            "agents": scenario.get("agent_strategies", []),
-            "rounds": scenario.get("rounds", 100),
-            "episodes": scenario.get("episodes", 1),
-            "noise_level": scenario.get("noise_level", 0.0),
-            "reset_between_episodes": scenario.get("reset_between_episodes", True),
-        }
-
-        # Create and return adapter
-        adapter = TruePairwiseSimulationAdapter(true_pairwise_config)
-        adapter.setup()
-        return adapter, theoretical_scores
-    else:
-        # Use standard environment
-        env = Environment(
-            agents,
-            payoff_matrix,
-            network_type=scenario["network_type"],
-            network_params=scenario.get("network_params", {}),
-            logger=logger,
-            interaction_mode=interaction_mode,
-            R=payoff_params.get("R", 3),
-            S=payoff_params.get("S", 0),
-            T=payoff_params.get("T", 5),
-            P=payoff_params.get("P", 1),
-            pairwise_credit=scenario.get("pairwise_credit", "own"),
-            neighborhood_update=scenario.get("neighborhood_update", "after_memory"),
-            payoffs_for_degree=(
-                payoffs_for_degree if normalization == "neighborhood" else None
-            ),
-            keep_connected=scenario.get("keep_connected", False),
-        )
-
-    return env, theoretical_scores
+def _who(key) -> Tuple[Any, Dict[str, Any]]:
+    """Split the key of a move: an agent, or an agent and its opponent."""
+    return (key[0], {"opponent_id": key[1]}) if isinstance(key, tuple) else (key, {})
 
 
 def save_results(
@@ -233,7 +52,7 @@ def save_results(
     base_filename: str = "experiment_results",
     results_dir: str = "results",
     logger: Optional[logging.Logger] = None,
-    env: Optional[Environment] = None,
+    env: Optional[World] = None,
     effective_payoff_type: Optional[str] = None,
 ) -> None:
     """Save experiment results for a specific run to CSV files.
@@ -326,11 +145,13 @@ def save_results(
             "round": round_result["round"],
             "agent_id": agent_id,
             "move": move,
-            "payoff": round_result["payoffs"].get(agent_id),
+            "payoff": round_result["payoffs"].get(key),
             "strategy": strategy_of.get(agent_id),
+            **opponent,
         }
         for round_result in round_results
-        for agent_id, move in round_result["moves"].items()
+        for key, move in round_result["moves"].items()
+        for agent_id, opponent in [_who(key)]
     ]
     df_rounds = pd.DataFrame(round_data)
     rounds_filename = os.path.join(run_dir, f"{base_filename}_rounds.csv")
@@ -492,11 +313,9 @@ def execute_run(
 
     start = time.time()
     try:
-        from npdl.core.true_pairwise_adapter import TruePairwiseSimulationAdapter
-
         if isinstance(env, TruePairwiseSimulationAdapter):
             env.run()
-            round_results = env.get_results_for_analysis()["rounds"]
+            round_results = env.get_round_results()
         else:
             round_results = env.run_simulation(
                 scenario["num_rounds"],

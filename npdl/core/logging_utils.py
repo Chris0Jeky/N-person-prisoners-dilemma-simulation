@@ -103,6 +103,16 @@ def log_network_stats(graph, network_type, logger=None):
             logger.debug(f"  Node {node}: Degree {deg}")
 
 
+def moves_of(moves, agents):
+    """Moves of some agents, whether keyed by agent or by (agent, opponent)."""
+    ids = {agent.agent_id for agent in agents}
+    return [
+        move
+        for key, move in moves.items()
+        if (key[0] if isinstance(key, tuple) else key) in ids
+    ]
+
+
 def log_round_stats(
     round_num, agents, moves, payoffs, logger=None, logging_interval=10
 ):
@@ -181,8 +191,7 @@ def log_round_stats(
 
         # Log cooperation rate by strategy
         for strategy, strategy_agents in strategies.items():
-            strategy_agent_ids = [a.agent_id for a in strategy_agents]
-            strategy_moves = [moves[aid] for aid in strategy_agent_ids if aid in moves]
+            strategy_moves = moves_of(moves, strategy_agents)
             strategy_coop_rate = (
                 sum(1 for m in strategy_moves if m == "cooperate") / len(strategy_moves)
                 if strategy_moves
@@ -312,12 +321,7 @@ def log_experiment_summary(
         # Find most and least cooperative strategies
         strategy_coop_rates = {}
         for strategy, strategy_agents in strategies.items():
-            strategy_agent_ids = [a.agent_id for a in strategy_agents]
-            strategy_moves = [
-                last_round["moves"][aid]
-                for aid in strategy_agent_ids
-                if aid in last_round["moves"]
-            ]
+            strategy_moves = moves_of(last_round["moves"], strategy_agents)
             strategy_coop_rate = (
                 sum(1 for m in strategy_moves if m == "cooperate") / len(strategy_moves)
                 if strategy_moves

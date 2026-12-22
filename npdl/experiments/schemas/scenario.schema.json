@@ -40,6 +40,10 @@
           "additionalProperties": {"type": "integer", "minimum": 0}
         },
         "interaction_mode": {"enum": ["neighborhood", "pairwise"]},
+        "pairwise_mode": {"enum": ["aggregate", "individual"]},
+        "episodes": {"type": "integer", "minimum": 1},
+        "reset_between_episodes": {"type": "boolean"},
+        "noise_level": {"type": "number"},
         "payoff_type": {"enum": ["linear", "threshold", "exponential"]},
         "payoff_params": {"type": "object"},
         "state_type": {"enum": ["proportion_discretized", "memory_enhanced", "count", "basic"]},

@@ -123,10 +123,13 @@ Minimal scenario (neighborhood mode):
 
 For pairwise play set `"interaction_mode": "pairwise"` (see
 [scenarios/pairwise_scenarios.json](scenarios/pairwise_scenarios.json)). Agents
-then make one move against everyone. For a separate move per opponent, use
-`npdl.core.true_pairwise` as `scripts/demos/demonstrate_true_pairwise.py` does
-(see [docs/implementation/PAIRWISE_MODE.md](docs/implementation/PAIRWISE_MODE.md)),
-or `npdl.social.votes` with `vote_size=1`.
+then make one move against everyone. Add `"pairwise_mode": "individual"` for a
+separate move per opponent, the pairwise voting of the paper. Every strategy can play
+it, and learners then learn about each opponent apart.
+`scenarios/true_pairwise_scenarios.json` compares the two: the same mix of
+Tit-for-Tat, cooperators and defectors ends at 25% cooperation with one move for all
+and 62% with a move for each (see
+[docs/implementation/PAIRWISE_MODE.md](docs/implementation/PAIRWISE_MODE.md)).
 
 On sparse networks payoffs scale with the number of neighbours by default. Set
 `"payoff_normalization": "neighborhood"` to compare networks of different density,

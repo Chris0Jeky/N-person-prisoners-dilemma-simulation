@@ -52,6 +52,8 @@
   learned, and strategies it did not know always cooperated.
 - `npdl/simulation/scenarios.py` reads scenarios and sets them up; the runner only runs
   and saves them.
+- `npdl/core/graphs.py` builds the networks, one function per type listed in `NETWORKS`.
+  The same seed gives the same network as before.
 - The scenario generators and the parameter sweep share one way to play and measure a
   scenario, `npdl/simulation/evaluate.py`, and take `--jobs`. They no longer import the
   deprecated `main.py`.

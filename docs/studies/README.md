@@ -2,8 +2,8 @@
 
 Eleven questions, each with a table, a figure and a manifest. Reproduce any of
 them with `python run.py study run NAME`; the numbers below come from these
-folders. On four cores `learning-groups` takes about ten minutes, `dial-evolution`
-about five and the others about three together, with `--jobs 4`.
+folders. On four cores `learning-groups` takes about six minutes, `dial-evolution`
+about four and the others under three together, with `--jobs 4`.
 
 "Exact" means calculated without sampling. Other values are means with 95%
 confidence intervals over independent runs.

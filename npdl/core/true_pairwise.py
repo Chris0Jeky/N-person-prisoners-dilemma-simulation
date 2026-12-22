@@ -12,58 +12,12 @@ Key differences from the aggregate pairwise mode:
 """
 
 import logging
-import random
 from abc import ABC, abstractmethod
-from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
-try:
-    import numpy as np
-except ImportError:
-    # Fallback for systems without numpy
-    class np:
-        """Fallback numpy shim used when numpy is not installed."""
+import numpy as np
 
-        @staticmethod
-        def random():
-            """Return a uniform random float from the standard library."""
-            return random.random()
-
-        class random:
-            """Fallback random-number source for the numpy shim."""
-
-            @staticmethod
-            def random():
-                """Return a uniform random float."""
-                return random.random()
-
-            @staticmethod
-            def choice(seq):
-                """Return a random element of seq from the standard library."""
-                return random.choice(seq)
-
-            @staticmethod
-            def seed(s):
-                """Seed the shared random-number generator."""
-                random.seed(s)
-
-
-# Define get_pairwise_payoffs locally to avoid numpy dependency in utils
-def get_pairwise_payoffs(
-    move1: str, move2: str, R=3, S=0, T=5, P=1
-) -> Tuple[float, float]:
-    """Returns payoffs for player 1 and player 2 in a 2-player PD."""
-    if move1 == "cooperate" and move2 == "cooperate":
-        return R, R
-    elif move1 == "cooperate" and move2 == "defect":
-        return S, T
-    elif move1 == "defect" and move2 == "cooperate":
-        return T, S
-    elif move1 == "defect" and move2 == "defect":
-        return P, P
-    else:
-        raise ValueError(f"Invalid moves: {move1}, {move2}")
-
+from npdl.core.utils import get_pairwise_payoffs
 
 logger = logging.getLogger(__name__)
 

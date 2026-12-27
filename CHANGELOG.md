@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## [2.0.0] - 2026-12-27
+
+Some runs give different numbers than 1.0.0 did with the same scenario file and
+seed, which is why the major number changed. The `v1.0.0` tag keeps the old
+behaviour, and no published result file is changed. Check these first if you
+compare with older output:
+
+- Learners in `neighborhood` mode: 16 of the 53 shipped scenarios with learners
+  end clearly elsewhere, the largest from 89% to 52% cooperation.
+- Learners in `pairwise` mode, which were taught from another agent's action and
+  reward.
+- `n_person_*` learners, which did not learn at all before.
+- The scenario generators, which pick and rank other scenarios for the same seed.
+- One shipped scenario with its own payoffs (`Pairwise_Altered_Payoffs`),
+  individual pairwise games, and `Legacy3RoundQLearner` with a history longer
+  than 3.
+
+A misspelt strategy setting is now an error, so a scenario file that ran before
+can be refused. The entries below say what changed and how to get the old
+numbers where a setting for that exists.
+
+- **Results change for `Legacy3RoundQLearner` with `history_length` above 3.** It
+  built its state from the oldest three remembered rounds instead of the latest
+  three. The default of 3 is unaffected, no shipped scenario uses this learner,
+  and the reference code beside the paper is left as it was.
 - **Results change for learning agents in `pairwise` mode.** Every pairwise
   learner was taught from the last agent's action and reward instead of its own,
   because the update loop reused `agent_id` from the loop before it. Learners now

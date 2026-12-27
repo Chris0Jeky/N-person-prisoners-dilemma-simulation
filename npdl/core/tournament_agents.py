@@ -879,9 +879,10 @@ class Legacy3RoundQLearner(BaseAgent):
         elif hist_len == 2:
             return f"2round_M{self._move_to_char(my_hist[0])}{self._move_to_char(my_hist[1])}_O{self._move_to_char(opp_hist[0])}{self._move_to_char(opp_hist[1])}"
         else:
-            # Full 3-round history
-            state = f"M{self._move_to_char(my_hist[0])}{self._move_to_char(my_hist[1])}{self._move_to_char(my_hist[2])}_O{self._move_to_char(opp_hist[0])}{self._move_to_char(opp_hist[1])}{self._move_to_char(opp_hist[2])}"
-            return state
+            # The latest 3 rounds, however long the history is
+            mine = "".join(self._move_to_char(m) for m in list(my_hist)[-3:])
+            theirs = "".join(self._move_to_char(m) for m in list(opp_hist)[-3:])
+            return f"M{mine}_O{theirs}"
 
     def _get_neighborhood_state(self):
         """Get state based on cooperation trends and my recent behavior (3 rounds)"""
@@ -912,10 +913,8 @@ class Legacy3RoundQLearner(BaseAgent):
                 my_recent = f"_M{self._move_to_char(self.my_history_nperson[0])}{self._move_to_char(self.my_history_nperson[1])}"
             return f"2round_{self._ratio_to_category(ratio_t1)}_{trend}{my_recent}"
 
-        # Three rounds - complex trend analysis
-        ratio_t3 = self.coop_ratio_history[0]
-        ratio_t2 = self.coop_ratio_history[1]
-        ratio_t1 = self.coop_ratio_history[2]
+        # Three rounds - complex trend analysis of the latest three
+        ratio_t3, ratio_t2, ratio_t1 = list(self.coop_ratio_history)[-3:]
 
         # Analyze trend over 3 rounds
         if ratio_t1 > ratio_t2 + 0.1 and ratio_t2 > ratio_t3 + 0.1:
@@ -932,7 +931,8 @@ class Legacy3RoundQLearner(BaseAgent):
         # Include my recent 3-round behavior
         my_recent = ""
         if len(self.my_history_nperson) >= 3:
-            my_recent = f"_M{self._move_to_char(self.my_history_nperson[0])}{self._move_to_char(self.my_history_nperson[1])}{self._move_to_char(self.my_history_nperson[2])}"
+            latest = list(self.my_history_nperson)[-3:]
+            my_recent = "_M" + "".join(self._move_to_char(m) for m in latest)
 
         return f"{self._ratio_to_category(ratio_t1)}_{trend}{my_recent}"
 

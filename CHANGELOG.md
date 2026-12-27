@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+## [2.0.0] - 2026-12-27
+
+Some runs give different numbers than 1.0.0 did with the same scenario file and
+seed, which is why the major number changed. The `v1.0.0` tag keeps the old
+behaviour, and no published result file is changed. Check these first if you
+compare with older output:
+
+- Learners in `neighborhood` mode: 16 of the 53 shipped scenarios with learners
+  end clearly elsewhere; two of them fall from 93% to 55% and from 89% to 52%
+  cooperation.
+- Learners in `pairwise` mode, which were taught from another agent's action and
+  reward.
+- `n_person_*` learners, which did not learn at all before.
+- Your own scenario files that set a learner setting under `agent_params` as well
+  as for the whole scenario (the per-strategy value now wins), or that set
+  `max_possible_payoff` (now read). No shipped scenario changes.
+- Pairwise scenarios with their own `payoff_params`, which used to be dropped. Of
+  the shipped ones this changes `Pairwise_Altered_Payoffs`.
+- The scenario generators, which pick and rank other scenarios for the same seed.
+- `Legacy3RoundQLearner` with a history longer than 3.
+
+Individual pairwise games crashed from a scenario file in 1.0.0; they run now and
+play the scenario's `num_rounds`. A misspelt strategy setting is now an error
+(except for the `true_pairwise_*` strategies), so a scenario file that ran before
+can be refused. The entries below say what changed and how to get the old numbers
+where a setting for that exists.
+
+- **Results change for `Legacy3RoundQLearner` with `history_length` above 3.** It
+  built its state from the oldest three remembered rounds instead of the latest
+  three. The default of 3 is unaffected, no shipped scenario uses this learner,
+  and the reference code beside the paper is left as it was.
 - **Results change for learning agents in `pairwise` mode.** Every pairwise
   learner was taught from the last agent's action and reward instead of its own,
   because the update loop reused `agent_id` from the loop before it. Learners now
@@ -17,9 +48,9 @@
   them.
 - **Results change for learning agents in `neighborhood` mode (#73).** They judged the
   next situation from the round before last, so they never learned how a move changes
-  what follows. 16 of 53 shipped scenarios with learners end clearly elsewhere; the
-  largest drop is a tuned LRA-Q learner beside Tit-for-Tat, from 89% to 52%
-  cooperation. `"neighborhood_update": "before_memory"` reproduces older output. See
+  what follows. 16 of 53 shipped scenarios with learners end clearly elsewhere; one of
+  the two largest drops is a tuned LRA-Q learner beside Tit-for-Tat, from 89% to
+  52% cooperation. `"neighborhood_update": "before_memory"` reproduces older output. See
   `docs/MIGRATION.md` for the list. The paper's own code never had this problem.
 - Also from #73, with no effect on shipped scenarios: generous Tit-for-Tat uses its
   own generosity in individual pairwise games instead of a fixed 10%; a group
@@ -38,13 +69,13 @@
 - All strategies of the reference engine and their settings are listed once, in
   `npdl/core/registry.py`; `register_strategy` adds your own to scenario files.
   `npdl/core/agents.py` is split into rules, learners and the agent, and every name can
-  still be imported from it. The 66 shipped scenarios give the same moves,
-  payoffs and Q-values as before.
+  still be imported from it. This split changes no move, payoff or Q-value of
+  the 66 shipped scenarios.
 - **Settings now reach the strategies they were written for.** A learner setting under
   `agent_params` wins over the one for the whole scenario instead of being ignored. The
   `n_person_*` learners read `learning_rate`, `epsilon` and the like from the scenario,
   and their Q-values are saved. `max_possible_payoff` is read. A misspelt setting is an
-  error. No shipped scenario changes.
+  error, except for the `true_pairwise_*` strategies. No shipped scenario changes.
 - **`"pairwise_mode": "individual"` works in scenario files.** It crashed for every
   scenario, and `scenarios/true_pairwise_scenarios.json` was refused. Each agent now
   makes a separate move towards every opponent, with any registered strategy, and

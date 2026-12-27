@@ -305,7 +305,7 @@ LEGACY_3ROUND_PARAMS = {
 }
 
 
-@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {"history_length": 4}, {}])
+@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {"history_length": 2}, {}])
 def test_legacy3_pairwise_equivalence(params):
     old = legacy_v9.Legacy3RoundQLearner(1, dict(params))
     new = ported.Legacy3RoundQLearner(1, dict(params))
@@ -313,9 +313,25 @@ def test_legacy3_pairwise_equivalence(params):
     assert snapshot(old) == snapshot(new)
 
 
-@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {"history_length": 4}, {}])
+@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {"history_length": 2}, {}])
 def test_legacy3_neighborhood_equivalence(params):
     old = legacy_v9.Legacy3RoundQLearner(1, dict(params))
     new = ported.Legacy3RoundQLearner(1, dict(params))
     assert run_neighborhood_script(old) == run_neighborhood_script(new)
     assert snapshot(old) == snapshot(new)
+
+
+# v9 reads the oldest three rounds of a longer history; the port reads the latest
+# three, so the two only agree up to a history of three rounds.
+def test_legacy3_longer_history_reads_latest_pairwise_rounds():
+    agent = ported.Legacy3RoundQLearner(1, {"history_length": 4})
+    for mine, theirs in [(C, C), (D, D), (D, D), (D, D)]:
+        agent.record_pairwise_outcome(7, mine, theirs, 1.0)
+    assert agent._get_pairwise_state(7) == "MDDD_ODDD"
+
+
+def test_legacy3_longer_history_reads_latest_neighborhood_rounds():
+    agent = ported.Legacy3RoundQLearner(1, {"history_length": 4})
+    agent.coop_ratio_history.extend([0.0, 0.9, 0.5, 0.2])
+    agent.my_history_nperson.extend([D, C, C, C])
+    assert agent._get_neighborhood_state() == "low_strong_down_MCCC"

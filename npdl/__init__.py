@@ -5,4 +5,4 @@ A framework for simulating and analyzing agent behavior in
 N-Person Prisoner's Dilemma scenarios.
 """
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

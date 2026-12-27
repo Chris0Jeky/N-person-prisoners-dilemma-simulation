@@ -305,7 +305,7 @@ LEGACY_3ROUND_PARAMS = {
 }
 
 
-@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {}])
+@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {"history_length": 2}, {}])
 def test_legacy3_pairwise_equivalence(params):
     old = legacy_v9.Legacy3RoundQLearner(1, dict(params))
     new = ported.Legacy3RoundQLearner(1, dict(params))
@@ -313,7 +313,7 @@ def test_legacy3_pairwise_equivalence(params):
     assert snapshot(old) == snapshot(new)
 
 
-@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {}])
+@pytest.mark.parametrize("params", [LEGACY_3ROUND_PARAMS, {"history_length": 2}, {}])
 def test_legacy3_neighborhood_equivalence(params):
     old = legacy_v9.Legacy3RoundQLearner(1, dict(params))
     new = ported.Legacy3RoundQLearner(1, dict(params))
